@@ -1,0 +1,5 @@
+modelo,juegos_evaluados,log_loss,brier_score,accuracy
+Ensemble (Elo + LogReg),5017,0.68567,0.24628,0.55073
+Elo,5017,0.6857,0.2463,0.55192
+Regresion Logistica,5017,0.68707,0.24693,0.55571
+Gradient Boosting,5017,0.6966,0.25138,0.54216

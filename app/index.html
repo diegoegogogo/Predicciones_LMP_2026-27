@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LMP 2026-27 · Tabla y predicción de campeón</title>
+<style>
+:root{
+  --bg:#061124;
+  --bg-grad:radial-gradient(circle at 20% 0%, #0d254d 0%, #061124 65%);
+  --card:#0f2444;
+  --card-soft:#132b50;
+  --ink:#f8fafc;
+  --muted:#94a3b8;
+  --line:#1e3a63;
+  --accent:#38bdf8;
+  --gold:#f59e0b;
+  --zone:rgba(56, 189, 248, 0.08);
+  --bar:#38bdf8;
+  --bad:#f87171;
+  --good:#4ade80;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14.5px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);background-image:var(--bg-grad);background-attachment:fixed;color:var(--ink)}
+header{max-width:1200px;margin:0 auto;padding:24px 24px 8px}
+h1{font-size:22px;margin:0 0 8px;letter-spacing:-0.01em}
+h3{margin:0 0 10px;font-size:15.5px;color:var(--ink)}
+.sub{color:var(--muted);font-size:12.5px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:var(--card-soft);border:1px solid var(--line);color:var(--muted);font-size:11.5px;font-weight:500}
+.badge b{color:var(--ink);font-weight:600}
+nav{max-width:1200px;margin:12px auto 0;padding:0 24px;display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+nav button{background:none;border:0;padding:10px 14px;font:inherit;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .15s}
+nav button:hover{color:var(--ink)}
+nav button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+main{max-width:1200px;margin:0 auto;padding:20px 24px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 6px 20px rgba(2,8,23,0.28)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font-size:18px;margin-top:4px;color:var(--ink)}
+.kpi span{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 9px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:11.5px;color:var(--muted);font-weight:600;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--card)}
+th.l,td.l{text-align:left}
+th.on{color:var(--accent)}
+tr.zone td{background:var(--zone)}
+tr.corte td{border-bottom:2px dashed var(--gold)}
+td.nm{font-weight:600}
+.team-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.pos{color:var(--muted);width:34px}
+.bar{position:relative;height:8px;background:var(--line);border-radius:4px;min-width:90px;display:inline-block;width:110px;vertical-align:middle;margin-right:8px}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--bar);border-radius:4px}
+.pcell{display:flex;align-items:center;justify-content:flex-end;gap:2px}
+.pcell b{min-width:52px;text-align:right}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+select,button{font:inherit;padding:6px 11px;border-radius:8px;border:1px solid var(--line);background:var(--card-soft);color:var(--ink)}
+button{cursor:pointer;background:var(--accent);color:#061124;font-weight:600;border-color:transparent}
+button.sec{background:transparent;color:var(--ink);border-color:var(--line);font-weight:500}
+.grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.scrollbox{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.scrollbox th{top:0}
+.fecha{color:var(--muted);font-size:12.5px}
+.chg-up{color:var(--good);font-weight:600}
+.chg-dn{color:var(--bad);font-weight:600}
+.headline{font-size:15.5px;margin:10px 0 0}
+.headline b{color:var(--accent)}
+details summary{cursor:pointer;font-weight:600}
+details ul{margin:8px 0 0 18px;padding:0}
+details li{margin-bottom:6px;color:var(--muted)}
+details li b{color:var(--ink)}
+.hist-bar{min-width:120px}
+.hint{font-size:12px;color:var(--muted);margin:0 0 10px}
+.priv-list{margin:8px 0 0 18px;padding:0;color:var(--muted)}
+.priv-list li{margin-bottom:8px}
+.priv-list li b{color:var(--ink)}
+footer{max-width:1200px;margin:0 auto;padding:14px 24px 28px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;color:var(--muted);font-size:12px}
+footer a{color:var(--accent);text-decoration:none;cursor:pointer}
+footer a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <h1>Liga Mexicana del Pacífico · Temporada 2026-27</h1>
+  <div class="sub" id="sub"></div>
+  <div class="badges">
+    <span class="badge">Fuente: <b>MLB Stats API</b></span>
+    <span class="badge">Modelo activo: <b>Elo + Monte Carlo</b></span>
+    <span class="badge">Proyecto personal · Sin fines de lucro</span>
+  </div>
+</header>
+<nav>
+  <button data-tab="tabla" class="on">Tabla</button>
+  <button data-tab="pred">Predicción de campeón</button>
+  <button data-tab="hist">Histórico</button>
+  <button data-tab="priv">Privacidad y proyecto</button>
+</nav>
+<main>
+
+<section id="tabla">
+  <div class="kpis" id="kpis"></div>
+  <div class="card">
+    <h3>Posiciones</h3>
+    <p class="hint">Orden por puntos totales provisionales (1.ª vuelta oficial + 2.ª vuelta según la posición actual). Las primeras 8 posiciones clasifican a playoffs (zona verde; la línea punteada marca el corte). Haz clic en un encabezado para ordenar.</p>
+    <div class="scroll"><table id="tbl"></table></div>
+  </div>
+</section>
+
+<section id="pred" hidden>
+  <div class="card">
+    <div class="row">
+      <label>Modelo
+        <select id="modeloSel" title="Alternar modelo de probabilidad por partido">
+          <option value="elo" selected>Elo + Monte Carlo</option>
+          <option value="logreg">Regresión Logística</option>
+          <option value="gb">Gradient Boosting</option>
+          <option value="ensemble">Ensemble (Elo + LogReg)</option>
+        </select>
+      </label>
+      <label>Simulaciones
+        <select id="nsim">
+          <option value="10000">10,000</option>
+          <option value="20000" selected>20,000</option>
+          <option value="100000">100,000</option>
+        </select>
+      </label>
+      <button id="nueva">Nueva simulación</button>
+      <button class="sec" id="reset">Quitar escenarios</button>
+    </div>
+    <p class="headline" id="headline"></p>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Probabilidad por equipo</h3>
+      <p class="hint">Cambio = diferencia en puntos porcentuales frente al modelo base (sin escenarios).</p>
+      <div class="scroll"><table id="ptab"></table></div>
+    </div>
+    <div class="card">
+      <h3>Juegos pendientes y escenarios</h3>
+      <p class="hint">Por defecto el modelo decide cada juego según el Elo. Elige un ganador para fijar ese resultado y ver cómo cambia la predicción.</p>
+      <div class="scrollbox"><table id="gtab"></table></div>
+    </div>
+  </div>
+  <div class="card">
+    <details>
+      <summary>Cómo funciona el modelo y sus límites</summary>
+      <ul>
+        <li><b>Elo por equipo:</b> cada equipo tiene un rating que sube o baja con cada juego. Se ajusta con las 20 temporadas (5,835 juegos) y se actualiza con los 240 juegos ya jugados de 2026-27.</li>
+        <li><b>Probabilidad de cada juego:</b> una regresión logística convierte la diferencia de Elo (más ventaja de local) en probabilidad de victoria.</li>
+        <li><b>Temporada regular:</b> se simulan los 97 juegos pendientes. Los puntos de 2.ª vuelta se reparten por posición (10, 9, 8 … 3.5), como en la tabla oficial, y la siembra usa puntos totales y luego porcentaje.</li>
+        <li><b>Playoffs:</b> 8 equipos. Cuartos 1-8, 4-5, 2-7 y 3-6; semifinales re-sembradas por porcentaje; final con mejor porcentaje de temporada en casa. Series al mejor de 7 con formato 2-3-2.</li>
+        <li><b>Validación:</b> con el método de dejar fuera una temporada (log-loss 1.703), el modelo supera a la tabla por posición (1.886). Es una mejora real pero modesta. Probamos mejorar la probabilidad por juego con logística, gradient boosting y recalibración del Elo, en pruebas fuera de muestra: ninguna mejora al Elo actual (ver <code>docs/modelo_probabilidades.md</code>).</li>
+        <li><b>Límites:</b> solo usa resultados. No considera lesiones, cambios de rotación, refuerzos ni la forma de la postemporada. Con 20 temporadas y 20 campeones, cualquier probabilidad debe leerse como orientativa.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<section id="hist" hidden>
+  <div class="grid2">
+    <div class="card">
+      <h3>Campeones por temporada</h3>
+      <div class="scroll"><table id="ctab"></table></div>
+    </div>
+    <div class="card">
+      <h3>Títulos por equipo (2006-07 a 2025-26)</h3>
+      <div class="scroll"><table id="ttab"></table></div>
+    </div>
+  </div>
+</section>
+
+<section id="priv" hidden>
+  <div class="card">
+    <h3>Aviso de Privacidad y Nota del Proyecto</h3>
+    <ul class="priv-list">
+      <li><b>Naturaleza del proyecto:</b> Este sitio es un proyecto personal de portafolio y análisis estadístico/deportivo, de acceso público y gratuito, sin fines de lucro ni intenciones comerciales.</li>
+      <li><b>Origen de los datos:</b> Las estadísticas históricas y de temporada se consultan de fuentes públicas deportivas (MLB Stats API) y las probabilidades mostradas provienen de modelos matemáticos propios (Elo y simulación Monte Carlo).</li>
+      <li><b>Privacidad y datos de visitantes:</b> Este sitio estático no solicita registro, no recopila datos personales de los visitantes, no utiliza cookies de rastreo ni analítica comercial, y no vende ni cede información a terceros.</li>
+      <li><b>Deslinde de afiliación:</b> Desarrollo independiente sin afiliación oficial con la Liga Mexicana del Pacífico, sus clubes ni patrocinadores.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+<footer>
+  <span>Proyecto personal de portafolio · Datos públicos MLB Stats API</span>
+  <a id="goPriv">Aviso de Privacidad y Nota del Proyecto</a>
+</footer>
+<script>
+const D = {"actualizado": "2026-12-09", "n_jugados": 240, "n_pendientes": 97, "coef": 0.006307760909760885, "intercept": 0.20144999076519485, "escala": [10.0, 9.0, 8.0, 7.0, 6.0, 5.5, 5.0, 4.5, 4.0, 3.5], "equipos": [{"nombre": "Algodoneros de Guasave", "ganados": 27, "perdidos": 19, "rs": 243, "ra": 231, "pts1": 9.0, "w2": 8, "l2": 6, "elo": 1505.6806}, {"nombre": "Cañeros de Los Mochis", "ganados": 29, "perdidos": 20, "rs": 270, "ra": 242, "pts1": 7.0, "w2": 10, "l2": 4, "elo": 1524.9037}, {"nombre": "Charros de Jalisco", "ganados": 24, "perdidos": 25, "rs": 264, "ra": 307, "pts1": 5.0, "w2": 6, "l2": 8, "elo": 1505.7869}, {"nombre": "Jaguares de Nayarit", "ganados": 20, "perdidos": 28, "rs": 242, "ra": 307, "pts1": 4.0, "w2": 5, "l2": 8, "elo": 1495.2692}, {"nombre": "Mayos de Navojoa", "ganados": 15, "perdidos": 34, "rs": 230, "ra": 304, "pts1": 3.5, "w2": 6, "l2": 8, "elo": 1461.5479}, {"nombre": "Naranjeros de Hermosillo", "ganados": 27, "perdidos": 21, "rs": 255, "ra": 205, "pts1": 10.0, "w2": 6, "l2": 7, "elo": 1521.6326}, {"nombre": "Tomateros de Culiacán", "ganados": 27, "perdidos": 22, "rs": 311, "ra": 241, "pts1": 6.0, "w2": 8, "l2": 6, "elo": 1520.7197}, {"nombre": "Venados de Mazatlán", "ganados": 18, "perdidos": 27, "rs": 187, "ra": 276, "pts1": 4.5, "w2": 4, "l2": 9, "elo": 1469.1573}, {"nombre": "Yaquis de Obregón", "ganados": 23, "perdidos": 25, "rs": 232, "ra": 197, "pts1": 5.5, "w2": 5, "l2": 8, "elo": 1503.0781}, {"nombre": "Águilas de Mexicali", "ganados": 30, "perdidos": 19, "rs": 272, "ra": 196, "pts1": 8.0, "w2": 10, "l2": 4, "elo": 1519.0666}], "pendientes": [["Tomateros de Culiacán", "Naranjeros de Hermosillo", "2026-12-10"], ["Cañeros de Los Mochis", "Jaguares de Nayarit", "2026-12-10"], ["Mayos de Navojoa", "Yaquis de Obregón", "2026-12-10"], ["Venados de Mazatlán", "Águilas de Mexicali", "2026-12-10"], ["Algodoneros de Guasave", "Charros de Jalisco", "2026-12-10"], ["Charros de Jalisco", "Yaquis de Obregón", "2026-12-11"], ["Naranjeros de Hermosillo", "Algodoneros de Guasave", "2026-12-11"], ["Venados de Mazatlán", "Mayos de Navojoa", "2026-12-11"], ["Jaguares de Nayarit", "Tomateros de Culiacán", "2026-12-11"], ["Águilas de Mexicali", "Cañeros de Los Mochis", "2026-12-11"], ["Venados de Mazatlán", "Mayos de Navojoa", "2026-12-12"], ["Charros de Jalisco", "Yaquis de Obregón", "2026-12-12"], ["Jaguares de Nayarit", "Tomateros de Culiacán", "2026-12-12"], ["Naranjeros de Hermosillo", "Algodoneros de Guasave", "2026-12-12"], ["Águilas de Mexicali", "Cañeros de Los Mochis", "2026-12-12"], ["Charros de Jalisco", "Yaquis de Obregón", "2026-12-13"], ["Águilas de Mexicali", "Cañeros de Los Mochis", "2026-12-13"], ["Naranjeros de Hermosillo", "Algodoneros de Guasave", "2026-12-13"], ["Venados de Mazatlán", "Mayos de Navojoa", "2026-12-13"], ["Jaguares de Nayarit", "Tomateros de Culiacán", "2026-12-13"], ["Tomateros de Culiacán", "Águilas de Mexicali", "2026-12-15"], ["Yaquis de Obregón", "Naranjeros de Hermosillo", "2026-12-15"], ["Mayos de Navojoa", "Charros de Jalisco", "2026-12-15"], ["Algodoneros de Guasave", "Jaguares de Nayarit", "2026-12-15"], ["Cañeros de Los Mochis", "Venados de Mazatlán", "2026-12-15"], ["Tomateros de Culiacán", "Águilas de Mexicali", "2026-12-16"], ["Yaquis de Obregón", "Naranjeros de Hermosillo", "2026-12-16"], ["Algodoneros de Guasave", "Jaguares de Nayarit", "2026-12-16"], ["Mayos de Navojoa", "Charros de Jalisco", "2026-12-16"], ["Cañeros de Los Mochis", "Venados de Mazatlán", "2026-12-16"], ["Tomateros de Culiacán", "Águilas de Mexicali", "2026-12-17"], ["Yaquis de Obregón", "Naranjeros de Hermosillo", "2026-12-17"], ["Mayos de Navojoa", "Charros de Jalisco", "2026-12-17"], ["Cañeros de Los Mochis", "Venados de Mazatlán", "2026-12-17"], ["Algodoneros de Guasave", "Jaguares de Nayarit", "2026-12-17"], ["Charros de Jalisco", "Naranjeros de Hermosillo", "2026-12-18"], ["Venados de Mazatlán", "Tomateros de Culiacán", "2026-12-18"], ["Mayos de Navojoa", "Cañeros de Los Mochis", "2026-12-18"], ["Jaguares de Nayarit", "Yaquis de Obregón", "2026-12-18"], ["Águilas de Mexicali", "Algodoneros de Guasave", "2026-12-18"], ["Venados de Mazatlán", "Tomateros de Culiacán", "2026-12-19"], ["Charros de Jalisco", "Naranjeros de Hermosillo", "2026-12-19"], ["Jaguares de Nayarit", "Yaquis de Obregón", "2026-12-19"], ["Mayos de Navojoa", "Cañeros de Los Mochis", "2026-12-19"], ["Águilas de Mexicali", "Algodoneros de Guasave", "2026-12-19"], ["Águilas de Mexicali", "Algodoneros de Guasave", "2026-12-20"], ["Jaguares de Nayarit", "Yaquis de Obregón", "2026-12-20"], ["Charros de Jalisco", "Naranjeros de Hermosillo", "2026-12-20"], ["Mayos de Navojoa", "Cañeros de Los Mochis", "2026-12-20"], ["Venados de Mazatlán", "Tomateros de Culiacán", "2026-12-20"], ["Charros de Jalisco", "Venados de Mazatlán", "2026-12-21"], ["Tomateros de Culiacán", "Jaguares de Nayarit", "2026-12-21"], ["Yaquis de Obregón", "Cañeros de Los Mochis", "2026-12-21"], ["Algodoneros de Guasave", "Mayos de Navojoa", "2026-12-21"], ["Naranjeros de Hermosillo", "Águilas de Mexicali", "2026-12-21"], ["Charros de Jalisco", "Venados de Mazatlán", "2026-12-22"], ["Tomateros de Culiacán", "Jaguares de Nayarit", "2026-12-22"], ["Yaquis de Obregón", "Cañeros de Los Mochis", "2026-12-22"], ["Naranjeros de Hermosillo", "Águilas de Mexicali", "2026-12-22"], ["Algodoneros de Guasave", "Mayos de Navojoa", "2026-12-22"], ["Charros de Jalisco", "Venados de Mazatlán", "2026-12-23"], ["Tomateros de Culiacán", "Jaguares de Nayarit", "2026-12-23"], ["Yaquis de Obregón", "Cañeros de Los Mochis", "2026-12-23"], ["Naranjeros de Hermosillo", "Águilas de Mexicali", "2026-12-23"], ["Algodoneros de Guasave", "Mayos de Navojoa", "2026-12-23"], ["Venados de Mazatlán", "Algodoneros de Guasave", "2026-12-25"], ["Cañeros de Los Mochis", "Tomateros de Culiacán", "2026-12-25"], ["Mayos de Navojoa", "Naranjeros de Hermosillo", "2026-12-25"], ["Jaguares de Nayarit", "Charros de Jalisco", "2026-12-25"], ["Águilas de Mexicali", "Yaquis de Obregón", "2026-12-25"], ["Venados de Mazatlán", "Algodoneros de Guasave", "2026-12-26"], ["Jaguares de Nayarit", "Charros de Jalisco", "2026-12-26"], ["Cañeros de Los Mochis", "Tomateros de Culiacán", "2026-12-26"], ["Mayos de Navojoa", "Naranjeros de Hermosillo", "2026-12-26"], ["Águilas de Mexicali", "Yaquis de Obregón", "2026-12-26"], ["Águilas de Mexicali", "Yaquis de Obregón", "2026-12-27"], ["Venados de Mazatlán", "Algodoneros de Guasave", "2026-12-27"], ["Mayos de Navojoa", "Naranjeros de Hermosillo", "2026-12-27"], ["Jaguares de Nayarit", "Charros de Jalisco", "2026-12-27"], ["Cañeros de Los Mochis", "Tomateros de Culiacán", "2026-12-27"], ["Charros de Jalisco", "Águilas de Mexicali", "2026-12-28"], ["Tomateros de Culiacán", "Mayos de Navojoa", "2026-12-28"], ["Yaquis de Obregón", "Venados de Mazatlán", "2026-12-28"], ["Algodoneros de Guasave", "Cañeros de Los Mochis", "2026-12-28"], ["Naranjeros de Hermosillo", "Jaguares de Nayarit", "2026-12-28"], ["Jaguares de Nayarit", "Naranjeros de Hermosillo", "2026-12-29"], ["Venados de Mazatlán", "Yaquis de Obregón", "2026-12-29"], ["Charros de Jalisco", "Águilas de Mexicali", "2026-12-29"], ["Tomateros de Culiacán", "Mayos de Navojoa", "2026-12-29"], ["Yaquis de Obregón", "Venados de Mazatlán", "2026-12-29"], ["Algodoneros de Guasave", "Cañeros de Los Mochis", "2026-12-29"], ["Naranjeros de Hermosillo", "Jaguares de Nayarit", "2026-12-29"], ["Charros de Jalisco", "Águilas de Mexicali", "2026-12-30"], ["Tomateros de Culiacán", "Mayos de Navojoa", "2026-12-30"], ["Yaquis de Obregón", "Venados de Mazatlán", "2026-12-30"], ["Naranjeros de Hermosillo", "Jaguares de Nayarit", "2026-12-30"], ["Algodoneros de Guasave", "Cañeros de Los Mochis", "2026-12-30"]], "modelos": {"elo": [0.0, 0.52, 0.55, 0.5664, 0.6177, 0.5252, 0.5266, 0.6063, 0.5543, 0.5292, 0.58, 0.0, 0.5798, 0.5959, 0.6459, 0.5553, 0.5567, 0.6349, 0.584, 0.5593, 0.5504, 0.5202, 0.0, 0.5666, 0.6179, 0.5254, 0.5268, 0.6065, 0.5544, 0.5294, 0.5339, 0.5036, 0.5337, 0.0, 0.6021, 0.5088, 0.5102, 0.5905, 0.538, 0.5128, 0.4808, 0.4506, 0.4806, 0.4972, 0.0, 0.4557, 0.4572, 0.5383, 0.4849, 0.4597, 0.5749, 0.5451, 0.5748, 0.5909, 0.6412, 0.0, 0.5516, 0.6301, 0.579, 0.5542, 0.5735, 0.5437, 0.5734, 0.5895, 0.6398, 0.5488, 0.0, 0.6287, 0.5776, 0.5528, 0.4928, 0.4625, 0.4926, 0.5092, 0.562, 0.4677, 0.4691, 0.0, 0.4969, 0.4717, 0.5461, 0.5159, 0.546, 0.5624, 0.6138, 0.5211, 0.5225, 0.6024, 0.0, 0.5251, 0.571, 0.5411, 0.5708, 0.587, 0.6374, 0.5462, 0.5476, 0.6263, 0.575, 0.0], "logreg": [0.0, 0.5897, 0.634, 0.5936, 0.6258, 0.5341, 0.5381, 0.6316, 0.547, 0.5366, 0.6071, 0.0, 0.6418, 0.602, 0.6351, 0.5422, 0.5462, 0.6405, 0.5555, 0.5448, 0.5845, 0.5751, 0.0, 0.5791, 0.6116, 0.5191, 0.5231, 0.6175, 0.5321, 0.5216, 0.5454, 0.5359, 0.5818, 0.0, 0.5726, 0.4794, 0.4834, 0.5788, 0.4923, 0.4819, 0.527, 0.5175, 0.5638, 0.5213, 0.0, 0.461, 0.465, 0.5599, 0.4739, 0.4635, 0.6307, 0.6214, 0.6645, 0.6257, 0.6577, 0.0, 0.5709, 0.663, 0.58, 0.5695, 0.6524, 0.6434, 0.6852, 0.6475, 0.6786, 0.59, 0.0, 0.6837, 0.6028, 0.5925, 0.4767, 0.4672, 0.5137, 0.4709, 0.5033, 0.4115, 0.4154, 0.0, 0.4241, 0.414, 0.613, 0.6039, 0.6475, 0.6077, 0.6393, 0.5486, 0.5526, 0.645, 0.0, 0.5512, 0.6512, 0.6422, 0.684, 0.6463, 0.6773, 0.5887, 0.5926, 0.6824, 0.6015, 0.0], "gb": [0.0, 0.5628, 0.7063, 0.6515, 0.6478, 0.5608, 0.5814, 0.5598, 0.5991, 0.5875, 0.568, 0.0, 0.6516, 0.6109, 0.6872, 0.5484, 0.5767, 0.5857, 0.56, 0.6, 0.5911, 0.561, 0.0, 0.6071, 0.6123, 0.5383, 0.568, 0.5399, 0.5864, 0.5931, 0.4755, 0.4707, 0.5419, 0.0, 0.5916, 0.463, 0.4868, 0.4705, 0.4848, 0.5434, 0.475, 0.5202, 0.5573, 0.4824, 0.0, 0.4956, 0.521, 0.5292, 0.4935, 0.5657, 0.5903, 0.5635, 0.6691, 0.6344, 0.7037, 0.0, 0.5758, 0.5911, 0.5753, 0.5981, 0.5796, 0.5718, 0.6642, 0.6241, 0.6903, 0.5509, 0.0, 0.5752, 0.5596, 0.6061, 0.3534, 0.3991, 0.4353, 0.4066, 0.5513, 0.354, 0.379, 0.0, 0.3042, 0.4771, 0.5674, 0.5233, 0.641, 0.5892, 0.6293, 0.5212, 0.5421, 0.549, 0.0, 0.5622, 0.5882, 0.5802, 0.6702, 0.6156, 0.6914, 0.5689, 0.5857, 0.5905, 0.5728, 0.0], "ensemble": [0.0, 0.5549, 0.592, 0.58, 0.6218, 0.5296, 0.5323, 0.6189, 0.5506, 0.5329, 0.5935, 0.0, 0.6108, 0.599, 0.6405, 0.5487, 0.5515, 0.6377, 0.5697, 0.552, 0.5674, 0.5477, 0.0, 0.5728, 0.6148, 0.5222, 0.5249, 0.612, 0.5433, 0.5255, 0.5396, 0.5198, 0.5578, 0.0, 0.5873, 0.4941, 0.4968, 0.5847, 0.5152, 0.4974, 0.5039, 0.484, 0.5222, 0.5092, 0.0, 0.4584, 0.4611, 0.5491, 0.4794, 0.4616, 0.6028, 0.5832, 0.6196, 0.6083, 0.6494, 0.0, 0.5613, 0.6465, 0.5795, 0.5618, 0.613, 0.5935, 0.6293, 0.6185, 0.6592, 0.5694, 0.0, 0.6562, 0.5902, 0.5726, 0.4847, 0.4649, 0.5032, 0.4901, 0.5327, 0.4396, 0.4423, 0.0, 0.4605, 0.4428, 0.5796, 0.5599, 0.5967, 0.585, 0.6266, 0.5349, 0.5376, 0.6237, 0.0, 0.5381, 0.6111, 0.5916, 0.6274, 0.6166, 0.6574, 0.5674, 0.5701, 0.6544, 0.5883, 0.0]}, "campeones": [["2006-07", "Naranjeros de Hermosillo"], ["2007-08", "Yaquis de Obregón"], ["2008-09", "Venados de Mazatlán"], ["2009-10", "Naranjeros de Hermosillo"], ["2010-11", "Yaquis de Obregón"], ["2011-12", "Yaquis de Obregón"], ["2012-13", "Yaquis de Obregón"], ["2013-14", "Naranjeros de Hermosillo"], ["2014-15", "Tomateros de Culiacán"], ["2015-16", "Venados de Mazatlán"], ["2016-17", "Águilas de Mexicali"], ["2017-18", "Tomateros de Culiacán"], ["2018-19", "Charros de Jalisco"], ["2019-20", "Tomateros de Culiacán"], ["2020-21", "Tomateros de Culiacán"], ["2021-22", "Charros de Jalisco"], ["2022-23", "Cañeros de Los Mochis"], ["2023-24", "Naranjeros de Hermosillo"], ["2024-25", "Charros de Jalisco"], ["2025-26", "Charros de Jalisco"]]};
+if (!D) {
+  document.body.innerHTML = '<p style="padding:24px;font:15px system-ui">Esta es la plantilla, sin datos. Abre <b>index.html</b> o ejecuta <code>python scripts/generar_app_lmp.py</code> para generar la app.</p>';
+  throw new Error('plantilla sin datos');
+}
+
+/* ---------- utilidades ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pc = x => (x * 100).toFixed(1) + '%';
+const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const fechaCorta = f => { const [y, m, d] = f.split('-'); return parseInt(d, 10) + ' ' + MESES[parseInt(m, 10) - 1]; };
+const bar = p => `<span class="bar"><i style="width:${Math.min(100, p * 100)}%"></i></span>`;
+
+/* ---------- datos ---------- */
+const N = D.equipos.length;
+const ESC = D.escala;
+const T = D.equipos.map((e, i) => ({ nombre: e.nombre, g: e.ganados, p: e.perdidos, rs: e.rs, ra: e.ra,
+  pts1: e.pts1, w2: e.w2, l2: e.l2, elo: e.elo, i }));
+const idx = Object.fromEntries(T.map(t => [t.nombre, t.i]));
+const G = D.pendientes.map(([h, a, f]) => ({ h: idx[h], a: idx[a], f }));
+const PM = new Float64Array(N * N);
+const cargarModelo = k => {
+  if (D.modelos && D.modelos[k]) {
+    PM.set(D.modelos[k]);
+  } else {
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++)
+      if (i !== j) PM[i * N + j] = 1 / (1 + Math.exp(-(D.intercept + D.coef * (T[i].elo - T[j].elo))));
+  }
+};
+cargarModelo('elo');
+const PG = G.map(g => PM[g.h * N + g.a]);
+const PEND = T.map((_, i) => G.filter(g => g.h === i || g.a === i).length);
+const PAT = [1, 1, 0, 0, 0, 1, 1]; // 2-3-2: el mejor sembrado es local en juegos 1, 2, 6 y 7
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------- simulación Monte Carlo (replica scripts/predecir_2026_27.py) ---------- */
+function simular(ov, nSim, seed) {
+  const pl = new Float64Array(N), fi = new Float64Array(N), ca = new Float64Array(N);
+  const wt = new Float64Array(N), lt = new Float64Array(N), w2 = new Float64Array(N), l2 = new Float64Array(N);
+  const pts2 = new Float64Array(N), key = new Float64Array(N), skey = new Float64Array(N), gkey = new Float64Array(N);
+  const pts1 = T.map(t => t.pts1);
+  const ord = [...Array(N).keys()];
+
+  const serie = (hi, lo) => {
+    const pHH = PM[hi * N + lo], pHA = 1 - PM[lo * N + hi];
+    let wh = 0, wl = 0;
+    for (let g = 0; g < 7; g++) {
+      if (R() < (PAT[g] ? pHH : pHA)) wh++; else wl++;
+      if (wh === 4) return hi;
+      if (wl === 4) return lo;
+    }
+    return hi;
+  };
+
+  let R = null;
+  for (let s = 0; s < nSim; s++) {
+    // flujo aleatorio propio de cada simulación: fijar un juego no desplaza al resto
+    R = mulberry32((Math.imul(s + 1, 0x9E3779B1) ^ seed) >>> 0);
+    for (let i = 0; i < N; i++) { wt[i] = T[i].g; lt[i] = T[i].p; w2[i] = T[i].w2; l2[i] = T[i].l2; }
+    for (let k = 0; k < G.length; k++) {
+      const o = ov[k];
+      const u = R(); // siempre se consume, aunque el resultado esté fijado
+      const hw = o === 1 ? true : o === 2 ? false : u < PG[k];
+      const h = G[k].h, a = G[k].a;
+      if (hw) { wt[h]++; lt[a]++; w2[h]++; l2[a]++; }
+      else    { wt[a]++; lt[h]++; w2[a]++; l2[h]++; }
+    }
+    // puntos de 2.ª vuelta por posición en la 2.ª vuelta
+    for (let i = 0; i < N; i++) key[i] = (w2[i] / (w2[i] + l2[i])) * 1000 + wt[i] / (wt[i] + lt[i]) + R() * 1e-6;
+    ord.sort((a, b) => key[b] - key[a]);
+    for (let r = 0; r < N; r++) pts2[ord[r]] = ESC[r];
+    // siembra: puntos totales y luego porcentaje general
+    for (let i = 0; i < N; i++) skey[i] = (pts1[i] + pts2[i]) * 1000 + wt[i] / (wt[i] + lt[i]) + R() * 1e-6;
+    const seeds = [...Array(N).keys()].sort((a, b) => skey[b] - skey[a]);
+    // orden general (para re-siembra de semis y localía de la final)
+    for (let i = 0; i < N; i++) gkey[i] = wt[i] / (wt[i] + lt[i]) + R() * 1e-6;
+    const gord = [...Array(N).keys()].sort((a, b) => gkey[b] - gkey[a]);
+    const gr = new Array(N);
+    gord.forEach((t, r) => gr[t] = r);
+
+    for (let q = 0; q < 8; q++) pl[seeds[q]]++;
+    const c1 = serie(seeds[0], seeds[7]), c2 = serie(seeds[3], seeds[4]);
+    const c3 = serie(seeds[1], seeds[6]), c4 = serie(seeds[2], seeds[5]);
+    const qs = [c1, c2, c3, c4].sort((a, b) => gr[a] - gr[b]);
+    const s1 = serie(qs[0], qs[3]), s2 = serie(qs[1], qs[2]);
+    fi[s1]++; fi[s2]++;
+    const [fh, fl] = gr[s1] < gr[s2] ? [s1, s2] : [s2, s1];
+    ca[serie(fh, fl)]++;
+  }
+  const f = x => Array.from(x, v => v / nSim);
+  return { pl: f(pl), fi: f(fi), ca: f(ca) };
+}
+
+/* ---------- tabla (puntos provisionales) ---------- */
+function construirTabla() {
+  const pct2 = T.map(t => t.w2 / (t.w2 + t.l2));
+  const pctT = T.map(t => t.g / (t.g + t.p));
+  const ord = [...Array(N).keys()].sort((a, b) => (pct2[b] - pct2[a]) || (pctT[b] - pctT[a]));
+  const p2 = new Array(N);
+  ord.forEach((i, r) => p2[i] = ESC[r]);
+  const filas = T.map((t, i) => ({
+    nombre: t.nombre, pj: t.g + t.p, g: t.g, p: t.p, pct: pctT[i], dif: t.rs - t.ra,
+    pts1: t.pts1, w2: t.w2, l2: t.l2, pts2: p2[i], ptsT: t.pts1 + p2[i], pend: PEND[i], elo: t.elo,
+    ppg: t.rs / (t.g + t.p), rapg: t.ra / (t.g + t.p)
+  }));
+  filas.sort((a, b) => (b.ptsT - a.ptsT) || (b.pct - a.pct));
+  filas.forEach((f, r) => f.pos = r + 1);
+  return filas;
+}
+const FILAS = construirTabla();
+
+const COLS = [
+  { k: 'pos', t: '#', v: r => r.pos, h: r => r.pos, cls: 'pos' },
+  { k: 'nombre', t: 'Equipo', v: r => r.nombre, h: r => esc(r.nombre), cls: 'l nm', txt: true },
+  { k: 'pj', t: 'PJ', v: r => r.pj, h: r => r.pj },
+  { k: 'g', t: 'G', v: r => r.g, h: r => r.g },
+  { k: 'p', t: 'P', v: r => r.p, h: r => r.p },
+  { k: 'pct', t: 'PCT', v: r => r.pct, h: r => r.pct.toFixed(3).replace(/^0/, '') },
+  { k: 'dif', t: 'Dif. carreras', v: r => r.dif, h: r => (r.dif > 0 ? '+' : '') + r.dif },
+  { k: 'ppg', t: 'Carreras/j', v: r => r.ppg, h: r => r.ppg.toFixed(2) },
+  { k: 'rapg', t: 'Recibidas/j', v: r => r.rapg, h: r => r.rapg.toFixed(2) },
+  { k: 'pts1', t: 'Pts 1.ª', v: r => r.pts1, h: r => r.pts1 },
+  { k: 'r2', t: '2.ª vuelta', v: r => r.w2 / (r.w2 + r.l2), h: r => `${r.w2}-${r.l2}` },
+  { k: 'pts2', t: 'Pts 2.ª (prov.)', v: r => r.pts2, h: r => r.pts2 },
+  { k: 'ptsT', t: 'Pts total (prov.)', v: r => r.ptsT, h: r => r.ptsT },
+  { k: 'pend', t: 'Pend.', v: r => r.pend, h: r => r.pend },
+  { k: 'elo', t: 'Elo', v: r => r.elo, h: r => Math.round(r.elo) }
+];
+let sortKey = 'pos', sortDir = 1;
+
+function pintarTabla() {
+  const rows = [...FILAS];
+  const col = COLS.find(c => c.k === sortKey);
+  if (sortKey !== 'pos') {
+    rows.sort((a, b) => {
+      const x = col.v(a), y = col.v(b);
+      const r = typeof x === 'string' ? x.localeCompare(y) : x - y;
+      return r * sortDir;
+    });
+  }
+  const head = '<tr>' + COLS.map(c => {
+    const on = c.k === sortKey ? (sortDir > 0 ? ' ▲' : ' ▼') : '';
+    return `<th class="${c.txt ? 'l' : ''}${c.k === sortKey ? ' on' : ''}" data-k="${c.k}">${c.t}${on}</th>`;
+  }).join('') + '</tr>';
+  const body = rows.map(r => {
+    const cls = [r.pos <= 8 ? 'zone' : '', r.pos === 8 ? 'corte' : ''].join(' ').trim();
+    return `<tr class="${cls}">` + COLS.map(c => `<td class="${c.cls || ''}">${c.h(r)}</td>`).join('') + '</tr>';
+  }).join('');
+  $('#tbl').innerHTML = '<thead>' + head + '</thead><tbody>' + body + '</tbody>';
+  $('#tbl').querySelectorAll('th').forEach(th => th.onclick = () => {
+    const k = th.dataset.k;
+    if (sortKey === k) sortDir = -sortDir;
+    else { sortKey = k; sortDir = (k === 'nombre') ? 1 : -1; if (k === 'pos') sortDir = 1; }
+    pintarTabla();
+  });
+}
+
+function pintarKPIs(base) {
+  const lider = FILAS[0];
+  const ataque = [...FILAS].sort((a, b) => b.ppg - a.ppg)[0];
+  const defensa = [...FILAS].sort((a, b) => a.rapg - b.rapg)[0];
+  const fav = T.map((t, i) => ({ n: t.nombre, p: base.ca[i] })).sort((a, b) => b.p - a.p)[0];
+  $('#kpis').innerHTML = [
+    ['Juegos jugados', `${D.n_jugados} de ${D.n_jugados + D.n_pendientes}`],
+    ['Líder (pts. totales prov.)', `${esc(lider.nombre)} · ${lider.ptsT}`],
+    ['Mejor ataque', `${esc(ataque.nombre)} · ${ataque.ppg.toFixed(2)} carreras/j`],
+    ['Mejor defensa', `${esc(defensa.nombre)} · ${defensa.rapg.toFixed(2)} recibidas/j`],
+    ['Favorito al título (modelo)', `${esc(fav.n)} · ${pc(fav.p)}`]
+  ].map(([t, v]) => `<div class="kpi"><span>${t}</span><b>${v}</b></div>`).join('');
+}
+
+/* ---------- predicción ---------- */
+let ov = new Array(G.length).fill(0);
+let BASE = null, CUR = null;
+
+function pintarGames() {
+  const opts = (k) => [[0, 'Modelo'], [1, 'Gana local'], [2, 'Gana visitante']]
+    .map(([v, t]) => `<option value="${v}"${ov[k] === v ? ' selected' : ''}>${t}</option>`).join('');
+  const filas = G.map((g, k) => `<tr>
+      <td class="l fecha">${fechaCorta(g.f)}</td>
+      <td class="l">${esc(T[g.h].nombre)}</td>
+      <td class="l">${esc(T[g.a].nombre)}</td>
+      <td>${pc(PG[k])}</td>
+      <td class="l"><select data-k="${k}">${opts(k)}</select></td></tr>`).join('');
+  $('#gtab').innerHTML = '<thead><tr><th class="l">Fecha</th><th class="l">Local</th><th class="l">Visitante</th><th>P(local)</th><th class="l">Resultado</th></tr></thead><tbody>' + filas + '</tbody>';
+  $('#gtab').querySelectorAll('select').forEach(sel => sel.onchange = () => {
+    ov[+sel.dataset.k] = +sel.value;
+    actualizarPred(42);
+  });
+}
+
+function pintarPred() {
+  const hayEsc = ov.some(v => v !== 0);
+  const orden = T.map((t, i) => i).sort((a, b) => CUR.ca[b] - CUR.ca[a]);
+  const filas = orden.map(i => {
+    const d = (CUR.ca[i] - BASE.ca[i]) * 100;
+    const chg = !hayEsc ? '<span class="sub">—</span>'
+      : `<span class="${d > 0.05 ? 'chg-up' : d < -0.05 ? 'chg-dn' : ''}">${(d > 0 ? '+' : '') + d.toFixed(1)} pp</span>`;
+    return `<tr>
+      <td class="l nm">${esc(T[i].nombre)}</td>
+      <td><div class="pcell">${bar(CUR.pl[i])}<b>${pc(CUR.pl[i])}</b></div></td>
+      <td>${pc(CUR.fi[i])}</td>
+      <td><div class="pcell">${bar(CUR.ca[i])}<b>${pc(CUR.ca[i])}</b></div></td>
+      <td>${chg}</td></tr>`;
+  }).join('');
+  $('#ptab').innerHTML = '<thead><tr><th class="l">Equipo</th><th>Playoffs</th><th>Final</th><th>Campeón</th><th>Cambio</th></tr></thead><tbody>' + filas + '</tbody>';
+
+  const top = orden[0];
+  const trio = orden.slice(0, 3).map(i => `${esc(T[i].nombre)} (${pc(CUR.ca[i])})`).join(', ');
+  $('#headline').innerHTML = `Favorito: <b>${esc(T[top].nombre)}</b> con ${pc(CUR.ca[top])} de ser campeón. Top 3: ${trio}.` +
+    (hayEsc ? ` <span class="sub">(escenario con ${ov.filter(v => v).length} resultado(s) fijado(s))</span>` : '');
+}
+
+function actualizarPred(seed) {
+  const n = +$('#nsim').value;
+  CUR = simular(ov, n, seed);
+  pintarPred();
+}
+
+/* ---------- histórico ---------- */
+function pintarHist() {
+  const filas = D.campeones.map(([t, e]) => `<tr><td class="l">${t}</td><td class="l nm">${esc(e)}</td></tr>`).join('');
+  $('#ctab').innerHTML = '<thead><tr><th class="l">Temporada</th><th class="l">Campeón</th></tr></thead><tbody>' + filas +
+    '<tr><td class="l sub">2026-27</td><td class="l sub">En curso · ver pestaña Predicción</td></tr></tbody>';
+  const cnt = {};
+  D.campeones.forEach(([, e]) => cnt[e] = (cnt[e] || 0) + 1);
+  const max = Math.max(...Object.values(cnt));
+  const tf = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([e, c]) =>
+    `<tr><td class="l nm">${esc(e)}</td><td class="hist-bar"><div class="pcell"><span class="bar"><i style="width:${c / max * 100}%"></i></span><b>${c}</b></div></td></tr>`).join('');
+  $('#ttab').innerHTML = '<thead><tr><th class="l">Equipo</th><th class="l">Títulos</th></tr></thead><tbody>' + tf + '</tbody>';
+}
+
+/* ---------- navegación y arranque ---------- */
+const activarTab = tab => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
+  ['tabla', 'pred', 'hist', 'priv'].forEach(id => $('#' + id).hidden = id !== tab);
+};
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => activarTab(b.dataset.tab));
+$('#goPriv').onclick = () => { activarTab('priv'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+$('#modeloSel').onchange = e => {
+  cargarModelo(e.target.value);
+  BASE = simular(new Array(G.length).fill(0), 20000, 42);
+  pintarGames();
+  actualizarPred(42);
+};
+$('#nsim').onchange = () => actualizarPred(42);
+$('#nueva').onclick = () => actualizarPred(Math.floor(Math.random() * 1e9));
+$('#reset').onclick = () => { ov = new Array(G.length).fill(0); pintarGames(); actualizarPred(42); };
+
+$('#sub').textContent = `Datos al ${D.actualizado} · Fuente: API oficial de MLB Stats (liga 132) · Modelo Elo + Monte Carlo`;
+BASE = simular(new Array(G.length).fill(0), 20000, 42);
+pintarKPIs(BASE);
+pintarTabla();
+pintarGames();
+actualizarPred(42);
+pintarHist();
+</script>
+</body>
+</html>

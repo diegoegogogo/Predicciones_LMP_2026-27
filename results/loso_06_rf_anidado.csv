@@ -1,0 +1,175 @@
+temporada,equipo,fue_campeon,Uniforme,RF anidado,RF anidado + carreras,Elo + Monte Carlo
+2006-07,Algodoneros de Guasave,0,0.1250,0.0062,0.0054,0.0000
+2006-07,Cañeros de Los Mochis,0,0.1250,0.0189,0.0054,0.0714
+2006-07,Mayos de Navojoa,0,0.1250,0.0250,0.0713,0.0896
+2006-07,Naranjeros de Hermosillo,1,0.1250,0.2484,0.1254,0.2816
+2006-07,Tomateros de Culiacán,0,0.1250,0.0897,0.0474,0.1306
+2006-07,Venados de Mazatlán,0,0.1250,0.3203,0.3796,0.2325
+2006-07,Yaquis de Obregón,0,0.1250,0.2847,0.3602,0.1943
+2006-07,Águilas de Mexicali,0,0.1250,0.0067,0.0054,0.0000
+2007-08,Algodoneros de Guasave,0,0.1250,0.1339,0.1426,0.1237
+2007-08,Cañeros de Los Mochis,0,0.1250,0.0912,0.1429,0.1308
+2007-08,Mayos de Navojoa,0,0.1250,0.0534,0.0491,0.0908
+2007-08,Naranjeros de Hermosillo,0,0.1250,0.0271,0.0927,0.0000
+2007-08,Tomateros de Culiacán,0,0.1250,0.0760,0.0255,0.1323
+2007-08,Venados de Mazatlán,0,0.1250,0.2830,0.2816,0.2358
+2007-08,Yaquis de Obregón,1,0.1250,0.3292,0.2606,0.2866
+2007-08,Águilas de Mexicali,0,0.1250,0.0061,0.0049,0.0000
+2008-09,Algodoneros de Guasave,0,0.1250,0.2387,0.2309,0.1681
+2008-09,Cañeros de Los Mochis,0,0.1250,0.2034,0.1486,0.1894
+2008-09,Mayos de Navojoa,0,0.1250,0.0056,0.0051,0.0000
+2008-09,Naranjeros de Hermosillo,0,0.1250,0.1413,0.1415,0.1523
+2008-09,Tomateros de Culiacán,0,0.1250,0.0057,0.0051,0.0000
+2008-09,Venados de Mazatlán,1,0.1250,0.2614,0.2644,0.2998
+2008-09,Yaquis de Obregón,0,0.1250,0.0749,0.1020,0.1006
+2008-09,Águilas de Mexicali,0,0.1250,0.0690,0.1024,0.0898
+2009-10,Algodoneros de Guasave,0,0.1250,0.0638,0.0473,0.0000
+2009-10,Cañeros de Los Mochis,0,0.1250,0.0055,0.0051,0.0000
+2009-10,Mayos de Navojoa,0,0.1250,0.0131,0.0051,0.0794
+2009-10,Naranjeros de Hermosillo,1,0.1250,0.3009,0.2878,0.2428
+2009-10,Tomateros de Culiacán,0,0.1250,0.0816,0.0482,0.0717
+2009-10,Venados de Mazatlán,0,0.1250,0.1922,0.2192,0.3063
+2009-10,Yaquis de Obregón,0,0.1250,0.2889,0.2981,0.1834
+2009-10,Águilas de Mexicali,0,0.1250,0.0541,0.0892,0.1164
+2010-11,Algodoneros de Guasave,0,0.1250,0.0574,0.0730,0.1300
+2010-11,Cañeros de Los Mochis,0,0.1250,0.1904,0.1888,0.1389
+2010-11,Mayos de Navojoa,0,0.1250,0.0044,0.0040,0.0000
+2010-11,Naranjeros de Hermosillo,0,0.1250,0.2420,0.2343,0.1973
+2010-11,Tomateros de Culiacán,0,0.1250,0.2590,0.2597,0.2136
+2010-11,Venados de Mazatlán,0,0.1250,0.0250,0.0508,0.1134
+2010-11,Yaquis de Obregón,1,0.1250,0.2154,0.1854,0.2068
+2010-11,Águilas de Mexicali,0,0.1250,0.0064,0.0040,0.0000
+2011-12,Algodoneros de Guasave,0,0.1250,0.1155,0.0606,0.0860
+2011-12,Cañeros de Los Mochis,0,0.1250,0.0079,0.0064,0.0000
+2011-12,Mayos de Navojoa,0,0.1250,0.0056,0.0064,0.0000
+2011-12,Naranjeros de Hermosillo,0,0.1250,0.1045,0.0655,0.1749
+2011-12,Tomateros de Culiacán,0,0.1250,0.2931,0.3434,0.2884
+2011-12,Venados de Mazatlán,0,0.1250,0.0279,0.0064,0.0555
+2011-12,Yaquis de Obregón,1,0.1250,0.2494,0.2182,0.1892
+2011-12,Águilas de Mexicali,0,0.1250,0.1960,0.2932,0.2060
+2012-13,Algodoneros de Guasave,0,0.1250,0.1942,0.1514,0.1486
+2012-13,Cañeros de Los Mochis,0,0.1250,0.0056,0.0061,0.0000
+2012-13,Mayos de Navojoa,0,0.1250,0.0063,0.0061,0.0000
+2012-13,Naranjeros de Hermosillo,0,0.1250,0.0226,0.0199,0.0916
+2012-13,Tomateros de Culiacán,0,0.1250,0.2926,0.3245,0.3412
+2012-13,Venados de Mazatlán,0,0.1250,0.0630,0.0426,0.0501
+2012-13,Yaquis de Obregón,1,0.1250,0.2625,0.2567,0.2019
+2012-13,Águilas de Mexicali,0,0.1250,0.1531,0.1927,0.1665
+2013-14,Algodoneros de Guasave,0,0.1250,0.0069,0.0053,0.0763
+2013-14,Cañeros de Los Mochis,0,0.1250,0.1707,0.1869,0.1332
+2013-14,Mayos de Navojoa,0,0.1250,0.2179,0.2011,0.1364
+2013-14,Naranjeros de Hermosillo,1,0.1250,0.2616,0.2635,0.2701
+2013-14,Tomateros de Culiacán,0,0.1250,0.0653,0.0809,0.1603
+2013-14,Venados de Mazatlán,0,0.1250,0.0054,0.0053,0.0000
+2013-14,Yaquis de Obregón,0,0.1250,0.0054,0.0053,0.0000
+2013-14,Águilas de Mexicali,0,0.1250,0.2669,0.2517,0.2237
+2014-15,Cañeros de Los Mochis,0,0.1250,0.0783,0.1322,0.1050
+2014-15,Charros de Jalisco,0,0.1250,0.2993,0.2916,0.2999
+2014-15,Mayos de Navojoa,0,0.1250,0.0106,0.0054,0.0000
+2014-15,Naranjeros de Hermosillo,0,0.1250,0.0103,0.0054,0.0000
+2014-15,Tomateros de Culiacán,1,0.1250,0.2756,0.2826,0.2270
+2014-15,Venados de Mazatlán,0,0.1250,0.0097,0.0054,0.0616
+2014-15,Yaquis de Obregón,0,0.1250,0.0637,0.0220,0.1227
+2014-15,Águilas de Mexicali,0,0.1250,0.2524,0.2553,0.1838
+2015-16,Cañeros de Los Mochis,0,0.1250,0.0495,0.0252,0.1109
+2015-16,Charros de Jalisco,0,0.1250,0.0227,0.0053,0.1024
+2015-16,Mayos de Navojoa,0,0.1250,0.1074,0.1095,0.1273
+2015-16,Naranjeros de Hermosillo,0,0.1250,0.0054,0.0053,0.0000
+2015-16,Tomateros de Culiacán,0,0.1250,0.0054,0.0053,0.0000
+2015-16,Venados de Mazatlán,1,0.1250,0.2757,0.2838,0.1666
+2015-16,Yaquis de Obregón,0,0.1250,0.2623,0.2898,0.2458
+2015-16,Águilas de Mexicali,0,0.1250,0.2716,0.2759,0.2470
+2016-17,Cañeros de Los Mochis,0,0.1250,0.2876,0.2615,0.2181
+2016-17,Charros de Jalisco,0,0.1250,0.0050,0.0059,0.0000
+2016-17,Mayos de Navojoa,0,0.1250,0.2608,0.3358,0.2474
+2016-17,Naranjeros de Hermosillo,0,0.1250,0.0732,0.0824,0.1030
+2016-17,Tomateros de Culiacán,0,0.1250,0.0970,0.0594,0.1447
+2016-17,Venados de Mazatlán,0,0.1250,0.0809,0.0582,0.0892
+2016-17,Yaquis de Obregón,0,0.1250,0.0248,0.0081,0.0000
+2016-17,Águilas de Mexicali,1,0.1250,0.1707,0.1886,0.1976
+2017-18,Cañeros de Los Mochis,0,0.1250,0.0041,0.0037,0.0000
+2017-18,Charros de Jalisco,0,0.1250,0.0467,0.0741,0.0979
+2017-18,Mayos de Navojoa,0,0.1250,0.3016,0.2831,0.2004
+2017-18,Naranjeros de Hermosillo,0,0.1250,0.0375,0.0331,0.0806
+2017-18,Tomateros de Culiacán,1,0.1250,0.1112,0.1326,0.2059
+2017-18,Venados de Mazatlán,0,0.1250,0.2528,0.2374,0.1168
+2017-18,Yaquis de Obregón,0,0.1250,0.0041,0.0037,0.0000
+2017-18,Águilas de Mexicali,0,0.1250,0.2422,0.2323,0.2984
+2018-19,Cañeros de Los Mochis,0,0.1250,0.0512,0.0605,0.1326
+2018-19,Charros de Jalisco,1,0.1250,0.0048,0.0386,0.0988
+2018-19,Mayos de Navojoa,0,0.1250,0.0048,0.0053,0.0000
+2018-19,Naranjeros de Hermosillo,0,0.1250,0.3521,0.3396,0.1837
+2018-19,Tomateros de Culiacán,0,0.1250,0.1883,0.2275,0.2400
+2018-19,Venados de Mazatlán,0,0.1250,0.0504,0.0247,0.1238
+2018-19,Yaquis de Obregón,0,0.1250,0.3435,0.2985,0.2211
+2018-19,Águilas de Mexicali,0,0.1250,0.0048,0.0053,0.0000
+2019-20,Algodoneros de Guasave,0,0.1000,0.0046,0.0046,0.0000
+2019-20,Cañeros de Los Mochis,0,0.1000,0.0162,0.0058,0.0635
+2019-20,Charros de Jalisco,0,0.1000,0.2195,0.2110,0.1531
+2019-20,Mayos de Navojoa,0,0.1000,0.0057,0.0046,0.0000
+2019-20,Naranjeros de Hermosillo,0,0.1000,0.2056,0.2196,0.1713
+2019-20,Sultanes de Monterrey,0,0.1000,0.0140,0.0065,0.0371
+2019-20,Tomateros de Culiacán,1,0.1000,0.2226,0.2516,0.1469
+2019-20,Venados de Mazatlán,0,0.1000,0.0111,0.0063,0.0601
+2019-20,Yaquis de Obregón,0,0.1000,0.2334,0.2533,0.2857
+2019-20,Águilas de Mexicali,0,0.1000,0.0674,0.0368,0.0822
+2020-21,Algodoneros de Guasave,0,0.1000,0.2338,0.2364,0.1093
+2020-21,Cañeros de Los Mochis,0,0.1000,0.0062,0.0051,0.0000
+2020-21,Charros de Jalisco,0,0.1000,0.0095,0.0057,0.0932
+2020-21,Mayos de Navojoa,0,0.1000,0.0062,0.0051,0.0000
+2020-21,Naranjeros de Hermosillo,0,0.1000,0.3074,0.2965,0.1988
+2020-21,Sultanes de Monterrey,0,0.1000,0.0644,0.0507,0.0788
+2020-21,Tomateros de Culiacán,1,0.1000,0.0087,0.0442,0.0966
+2020-21,Venados de Mazatlán,0,0.1000,0.0057,0.0051,0.0657
+2020-21,Yaquis de Obregón,0,0.1000,0.3016,0.2901,0.2488
+2020-21,Águilas de Mexicali,0,0.1000,0.0564,0.0610,0.1088
+2021-22,Algodoneros de Guasave,0,0.1000,0.2300,0.2125,0.1198
+2021-22,Cañeros de Los Mochis,0,0.1000,0.0060,0.0052,0.0000
+2021-22,Charros de Jalisco,1,0.1000,0.0530,0.0563,0.1359
+2021-22,Mayos de Navojoa,0,0.1000,0.3415,0.2200,0.1411
+2021-22,Naranjeros de Hermosillo,0,0.1000,0.1198,0.1481,0.1639
+2021-22,Sultanes de Monterrey,0,0.1000,0.0699,0.0801,0.0731
+2021-22,Tomateros de Culiacán,0,0.1000,0.0277,0.1128,0.0932
+2021-22,Venados de Mazatlán,0,0.1000,0.0059,0.0052,0.0000
+2021-22,Yaquis de Obregón,0,0.1000,0.0482,0.1211,0.1521
+2021-22,Águilas de Mexicali,0,0.1000,0.0981,0.0387,0.1209
+2022-23,Algodoneros de Guasave,0,0.1000,0.0793,0.0661,0.1319
+2022-23,Cañeros de Los Mochis,1,0.1000,0.2648,0.3016,0.1507
+2022-23,Charros de Jalisco,0,0.1000,0.0073,0.0056,0.0000
+2022-23,Mayos de Navojoa,0,0.1000,0.0233,0.0056,0.0663
+2022-23,Naranjeros de Hermosillo,0,0.1000,0.2526,0.2950,0.2673
+2022-23,Sultanes de Monterrey,0,0.1000,0.0625,0.0400,0.0792
+2022-23,Tomateros de Culiacán,0,0.1000,0.0054,0.0056,0.0000
+2022-23,Venados de Mazatlán,0,0.1000,0.0260,0.0083,0.0592
+2022-23,Yaquis de Obregón,0,0.1000,0.2614,0.2669,0.1741
+2022-23,Águilas de Mexicali,0,0.1000,0.0174,0.0056,0.0712
+2023-24,Algodoneros de Guasave,0,0.1000,0.1729,0.1576,0.1867
+2023-24,Cañeros de Los Mochis,0,0.1000,0.1472,0.1679,0.1457
+2023-24,Charros de Jalisco,0,0.1000,0.1047,0.1469,0.1184
+2023-24,Mayos de Navojoa,0,0.1000,0.0463,0.0285,0.0354
+2023-24,Naranjeros de Hermosillo,1,0.1000,0.2381,0.2333,0.2103
+2023-24,Sultanes de Monterrey,0,0.1000,0.0049,0.0046,0.0000
+2023-24,Tomateros de Culiacán,0,0.1000,0.0672,0.0467,0.0871
+2023-24,Venados de Mazatlán,0,0.1000,0.1310,0.1600,0.1238
+2023-24,Yaquis de Obregón,0,0.1000,0.0256,0.0153,0.0000
+2023-24,Águilas de Mexicali,0,0.1000,0.0621,0.0390,0.0926
+2024-25,Algodoneros de Guasave,0,0.1000,0.0489,0.0296,0.1015
+2024-25,Cañeros de Los Mochis,0,0.1000,0.1536,0.1116,0.1206
+2024-25,Charros de Jalisco,1,0.1000,0.1724,0.1780,0.1326
+2024-25,Mayos de Navojoa,0,0.1000,0.0046,0.0046,0.0000
+2024-25,Naranjeros de Hermosillo,0,0.1000,0.2659,0.2656,0.2236
+2024-25,Sultanes de Monterrey,0,0.1000,0.0048,0.0046,0.0000
+2024-25,Tomateros de Culiacán,0,0.1000,0.2556,0.2536,0.2175
+2024-25,Venados de Mazatlán,0,0.1000,0.0069,0.0046,0.0569
+2024-25,Yaquis de Obregón,0,0.1000,0.0155,0.0676,0.0652
+2024-25,Águilas de Mexicali,0,0.1000,0.0718,0.0800,0.0821
+2025-26,Algodoneros de Guasave,0,0.1000,0.0048,0.0031,0.0440
+2025-26,Cañeros de Los Mochis,0,0.1000,0.1209,0.1095,0.1102
+2025-26,Charros de Jalisco,1,0.1000,0.1464,0.1264,0.1055
+2025-26,Jaguares de Nayarit,0,0.1000,0.1898,0.1798,0.1867
+2025-26,Naranjeros de Hermosillo,0,0.1000,0.1989,0.1851,0.1593
+2025-26,Tomateros de Culiacán,0,0.1000,0.1549,0.1630,0.1825
+2025-26,Tucson Baseball Team,0,0.1000,0.0034,0.0031,0.0000
+2025-26,Venados de Mazatlán,0,0.1000,0.0040,0.0031,0.0000
+2025-26,Yaquis de Obregón,0,0.1000,0.1599,0.1708,0.1466
+2025-26,Águilas de Mexicali,0,0.1000,0.0168,0.0562,0.0652

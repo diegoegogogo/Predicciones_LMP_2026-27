@@ -1,0 +1,41 @@
+temporada,modelo,max_depth,min_samples_leaf,max_features,ll_interno
+2006-07,RF anidado,2.0,5,2,1.7749
+2006-07,RF anidado + carreras,,10,3,1.6243
+2007-08,RF anidado,2.0,20,2,1.7953
+2007-08,RF anidado + carreras,2.0,20,3,1.6459
+2008-09,RF anidado,2.0,20,2,1.7773
+2008-09,RF anidado + carreras,2.0,20,3,1.663
+2009-10,RF anidado,2.0,20,2,1.7795
+2009-10,RF anidado + carreras,2.0,20,3,1.6606
+2010-11,RF anidado,2.0,20,2,1.7769
+2010-11,RF anidado + carreras,2.0,10,2,1.6208
+2011-12,RF anidado,2.0,20,2,1.7895
+2011-12,RF anidado + carreras,2.0,20,3,1.6409
+2012-13,RF anidado,2.0,20,2,1.81
+2012-13,RF anidado + carreras,2.0,20,2,1.678
+2013-14,RF anidado,2.0,20,2,1.7778
+2013-14,RF anidado + carreras,3.0,20,2,1.6577
+2014-15,RF anidado,2.0,20,2,1.7749
+2014-15,RF anidado + carreras,2.0,20,3,1.6537
+2015-16,RF anidado,2.0,20,2,1.7941
+2015-16,RF anidado + carreras,2.0,20,3,1.6763
+2016-17,RF anidado,2.0,20,2,1.7958
+2016-17,RF anidado + carreras,2.0,20,3,1.6716
+2017-18,RF anidado,,10,2,1.7465
+2017-18,RF anidado + carreras,3.0,10,3,1.6432
+2018-19,RF anidado,2.0,10,3,1.5967
+2018-19,RF anidado + carreras,3.0,10,2,1.5785
+2019-20,RF anidado,2.0,20,2,1.7931
+2019-20,RF anidado + carreras,2.0,20,3,1.665
+2020-21,RF anidado,3.0,20,3,1.5777
+2020-21,RF anidado + carreras,2.0,20,3,1.5598
+2021-22,RF anidado,2.0,20,3,1.7009
+2021-22,RF anidado + carreras,3.0,10,3,1.5842
+2022-23,RF anidado,2.0,20,2,1.7874
+2022-23,RF anidado + carreras,3.0,20,3,1.6996
+2023-24,RF anidado,3.0,20,2,1.7643
+2023-24,RF anidado + carreras,2.0,20,2,1.6805
+2024-25,RF anidado,2.0,20,2,1.7576
+2024-25,RF anidado + carreras,2.0,20,2,1.6562
+2025-26,RF anidado,2.0,20,2,1.7583
+2025-26,RF anidado + carreras,2.0,20,3,1.5991

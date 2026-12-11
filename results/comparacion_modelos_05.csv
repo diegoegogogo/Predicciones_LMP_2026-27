@@ -1,0 +1,13 @@
+,log-loss,IC 95% inf,IC 95% sup,P(mejor)
+Random Forest + carreras,1.6891,1.4231,1.9884,0.2728
+Elo + Monte Carlo,1.7025,1.5544,1.8554,0.3976
+XGBoost,1.7349,1.3651,2.1577,0.2564
+Logística puntos + carreras,1.8072,1.6503,1.9730,0.0302
+Random Forest,1.8171,1.4180,2.3126,0.0306
+Logística puntos + pct,1.8355,1.6220,2.0610,0.0020
+Tabla por lugar,1.8861,1.6929,2.0886,0.0018
+Uniforme calificados,1.8923,1.8347,1.9499,0.0022
+Logística puntos,1.9154,1.6706,2.1765,0.0000
+Gradient Boosting,1.9950,1.4815,2.5851,0.0046
+Árbol de decisión,2.1510,1.5518,2.7992,0.0018
+Uniforme,2.1575,2.1129,2.2022,0.0000

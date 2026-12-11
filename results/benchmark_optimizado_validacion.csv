@@ -1,0 +1,32 @@
+modelo,conjunto,hiperparametros,log_loss_val,brier_val,accuracy_val
+Elo,elo,-,0.68644,0.24665,0.55227
+Regresion Logistica,compacto,C=0.01,0.68680,0.24684,0.55180
+Regresion Logistica,compacto,C=0.1,0.68755,0.24721,0.55180
+Gradient Boosting,compacto,prof=2 iter=50 hoja=50,0.68766,0.24726,0.55088
+Regresion Logistica,compacto,C=1.0,0.68785,0.24736,0.55180
+Gradient Boosting,compacto,prof=3 iter=50 hoja=50,0.68797,0.24740,0.55273
+Regresion Logistica,completo,C=0.01,0.68817,0.24749,0.55504
+Gradient Boosting,compacto,prof=2 iter=50 hoja=100,0.68835,0.24761,0.54949
+Gradient Boosting,compacto,prof=2 iter=100 hoja=50,0.68876,0.24780,0.55180
+Gradient Boosting,completo,prof=2 iter=50 hoja=100,0.68926,0.24804,0.54995
+Gradient Boosting,completo,prof=2 iter=50 hoja=50,0.68926,0.24804,0.55042
+Gradient Boosting,compacto,prof=3 iter=100 hoja=50,0.68964,0.24821,0.54810
+Gradient Boosting,compacto,prof=3 iter=50 hoja=100,0.69004,0.24844,0.53978
+Regresion Logistica,completo,C=0.1,0.69005,0.24839,0.54718
+Gradient Boosting,compacto,prof=2 iter=100 hoja=100,0.69030,0.24856,0.53839
+Gradient Boosting,completo,prof=2 iter=100 hoja=100,0.69121,0.24899,0.54533
+Regresion Logistica,completo,C=1.0,0.69129,0.24897,0.54533
+Gradient Boosting,completo,prof=3 iter=50 hoja=100,0.69129,0.24903,0.54348
+Gradient Boosting,compacto,prof=2 iter=200 hoja=50,0.69159,0.24914,0.54209
+Gradient Boosting,completo,prof=3 iter=50 hoja=50,0.69184,0.24930,0.54440
+Gradient Boosting,completo,prof=2 iter=100 hoja=50,0.69214,0.24944,0.54348
+Gradient Boosting,compacto,prof=3 iter=100 hoja=100,0.69214,0.24946,0.52313
+Gradient Boosting,compacto,prof=2 iter=200 hoja=100,0.69351,0.25011,0.52960
+Gradient Boosting,compacto,prof=3 iter=200 hoja=50,0.69382,0.25018,0.53469
+Gradient Boosting,completo,prof=3 iter=100 hoja=100,0.69508,0.25085,0.53700
+Gradient Boosting,completo,prof=2 iter=200 hoja=100,0.69509,0.25085,0.53700
+Gradient Boosting,completo,prof=3 iter=100 hoja=50,0.69580,0.25118,0.54024
+Gradient Boosting,compacto,prof=3 iter=200 hoja=100,0.69586,0.25122,0.52451
+Gradient Boosting,completo,prof=2 iter=200 hoja=50,0.69597,0.25126,0.52544
+Gradient Boosting,completo,prof=3 iter=200 hoja=100,0.69978,0.25309,0.53469
+Gradient Boosting,completo,prof=3 iter=200 hoja=50,0.70144,0.25380,0.52821

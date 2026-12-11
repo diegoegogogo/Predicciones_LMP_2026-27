@@ -258,32 +258,51 @@ COLORES = {
     "Venados de Mazatlán": "#FF0000",
     "Yaquis de Obregón": "#003D83",
 }
-ACENTO = "#4FC3F7"
 CSS = """
 <style>
 [data-testid="stMetric"] {background:#0E2140; border:1px solid #1E3A64; border-radius:12px; padding:14px 16px;}
 [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums; font-size: 1.5rem; line-height: 1.25;}
 [data-testid="stMetricValue"] *, [data-testid="stMetricValue"] p {white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.25;}
 [data-testid="stMetricLabel"] p {color:#9FB3CF; font-size:0.85rem;}
+[data-testid="stMetricLabel"] *, [data-testid="stMetricDelta"] * {white-space: normal !important; overflow: visible !important; text-overflow: clip !important;}
+h1.titulo-app {font-size: clamp(1.6rem, 4.2vw, 2.6rem) !important; line-height: 1.15 !important; font-weight: 700; margin: 0.2rem 0 0.6rem 0 !important; padding: 0 !important;}
+.nw {white-space: nowrap;}
 .badge {display:inline-block; margin:2px 6px 8px 0; padding:3px 10px; border-radius:999px;
         background:#13294B; color:#C9D6E8; font-size:0.8rem; border:1px solid #1E3A64;}
 </style>
 """
 
 
+def color_visible(hex_color, minimo=0.12):
+    """Aclara un color muy oscuro (mezclándolo con blanco) para que se vea sobre el fondo azul marino.
+
+    El color de referencia del club no cambia en COLORES; solo se ajusta el punto que se dibuja.
+    """
+    r, g, b = (int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+
+    def lum(c):
+        lin = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+    t = 0.0
+    while lum([x + (1 - x) * t for x in (r, g, b)]) < minimo and t < 1:
+        t += 0.05
+    r, g, b = (x + (1 - x) * t for x in (r, g, b))
+    return "#{:02X}{:02X}{:02X}".format(round(r * 255), round(g * 255), round(b * 255))
+
+
 def css_tabla(df):
-    """Estilo por celda: sombreado de playoffs (1-8), corte entre 8 y 9, punto de color y signo de diferencia."""
+    """Estilo por celda: zona de playoffs (1-8) sombreada, 9-10 atenuados, punto de color y signo de diferencia."""
     out = pd.DataFrame("", index=df.index, columns=df.columns)
     for i, fila in df.iterrows():
-        base = "background-color: rgba(79,195,247,0.10);" if fila["Pos"] <= 8 else ""
-        if fila["Pos"] == 9:
-            base += f" border-top: 2px solid {ACENTO};"
+        dentro = fila["Pos"] <= 8
+        base = "background-color: rgba(79,195,247,0.16);" if dentro else "color: #7D8DA6;"
         out.loc[i, :] = base
-        out.loc[i, "●"] = base + f" color: {COLORES.get(fila['Equipo'], '#8FA3BF')}; font-size: 1.3em;"
+        out.loc[i, "●"] = base + f" color: {color_visible(COLORES.get(fila['Equipo'], '#8FA3BF'))}; font-size: 1.3em;"
         dif = fila["Dif. carreras"]
-        if dif > 0:
+        if dentro and dif > 0:
             out.loc[i, "Dif. carreras"] = base + " color: #7FD99B;"
-        elif dif < 0:
+        elif dentro and dif < 0:
             out.loc[i, "Dif. carreras"] = base + " color: #FF8A80;"
     return out
 
@@ -334,26 +353,27 @@ def tablero():
     nombres = [e["nombre"] for e in est["equipos"]]
     favorito_base = nombres[int(np.argmax(base["campeon"]))]
 
-    st.title("Liga Mexicana del Pacífico · Temporada 2026-27")
+    st.markdown('<h1 class="titulo-app">Liga Mexicana del Pacífico · Temporada <span class="nw">2026-27</span></h1>',
+                unsafe_allow_html=True)
     badges = [f"Datos al {est['actualizado']}", f"Fuente: {datos['_origen']}",
               "Modelo: Elo + Monte Carlo", "Proyecto personal · sin fines de lucro"]
     st.markdown(" ".join(f'<span class="badge">{b}</span>' for b in badges), unsafe_allow_html=True)
 
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("Juegos jugados", f"{est['n_jugados']}", f"{est['n_pendientes']} pendientes por jugar",
-              delta_color="off")
+              delta_color="off", delta_arrow="off")
     k2.metric("Líder por puntos totales (prov.)", tabla.Equipo.iloc[0],
-              f"{int(tabla['Pts total (prov.)'].iloc[0])} pts provisionales", delta_color="off")
+              f"{int(tabla['Pts total (prov.)'].iloc[0])} pts provisionales", delta_color="off", delta_arrow="off")
     k3.metric("Mejor ataque (carreras por juego)", tabla.sort_values("Carreras/j", ascending=False).Equipo.iloc[0],
-              f"{tabla['Carreras/j'].max():.2f} por juego", delta_color="off")
+              f"{tabla['Carreras/j'].max():.2f} por juego", delta_color="off", delta_arrow="off")
     k4.metric("Favorito al título (modelo)", favorito_base,
-              f"{base['campeon'].max():.1%} de probabilidad de título", delta_color="off")
+              f"{base['campeon'].max():.1%} de probabilidad de título", delta_color="off", delta_arrow="off")
 
     tab_tabla, tab_pred, tab_hist, tab_cmp = st.tabs(["Tabla", "Predicción de campeón", "Histórico", "Comparación de modelos"])
 
     with tab_tabla:
         st.caption("Orden por puntos totales provisionales (1.ª vuelta oficial + 2.ª vuelta según la posición actual). "
-                   "Los 8 primeros (sombreados) clasifican a playoffs; la línea marca el corte. "
+                   "Los 8 primeros (sombreados) clasifican a playoffs; los que hoy quedarían fuera aparecen atenuados. "
                    "Haz clic en un encabezado para ordenar.")
         vista = tabla.copy()
         vista.insert(1, "●", "●")
@@ -448,7 +468,7 @@ def tablero():
         izq.dataframe(camp.rename(columns={"temporada": "Temporada", "equipo": "Campeón"}),
                       hide_index=True, height=520)
         titulos = camp.equipo.value_counts().rename_axis("Equipo").reset_index(name="Títulos")
-        der.subheader("Títulos por equipo (2006-07 a 2025-26)")
+        der.markdown('### Títulos por equipo <span class="nw">(2006-07 a 2025-26)</span>', unsafe_allow_html=True)
         der.dataframe(titulos, hide_index=True,
                       column_config={"Títulos": st.column_config.ProgressColumn(
                           "Títulos", format="%d", min_value=0, max_value=int(titulos["Títulos"].max()))})

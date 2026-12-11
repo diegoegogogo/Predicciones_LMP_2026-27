@@ -244,103 +244,158 @@ def fecha_corta(f):
     return f"{int(d)} {MESES[int(mes) - 1]}"
 
 
-# ---------------------------------------------------------------- interfaz
-datos = cargar_temporada()
-est = construir_estado(datos)
-tabla = tabla_posiciones(est)
-base = simular(est, tuple([0] * len(est["pendientes"])), N_SIM_BASE, SEED_BASE)
-nombres = [e["nombre"] for e in est["equipos"]]
-favorito_base = nombres[int(np.argmax(base["campeon"]))]
+# ---------------------------------------------------------------- estilo
+# Colores estimados desde la franja de la imagen de referencia (ver UX_UI.md).
+# La asignación a cada club es provisional: confirmar antes de publicar.
+COLORES = {
+    "Águilas de Mexicali": "#D61920",
+    "Algodoneros de Guasave": "#1A3668",
+    "Cañeros de Los Mochis": "#1B5E3A",
+    "Charros de Jalisco": "#1E3F8A",
+    "Jaguares de Nayarit": "#142447",
+    "Mayos de Navojoa": "#D91E2A",
+    "Naranjeros de Hermosillo": "#E85D1A",
+    "Tomateros de Culiacán": "#5A182D",
+    "Venados de Mazatlán": "#C81D25",
+    "Yaquis de Obregón": "#0F2342",
+}
+ACENTO = "#4FC3F7"
+CSS = """
+<style>
+[data-testid="stMetric"] {background:#0E2140; border:1px solid #1E3A64; border-radius:12px; padding:14px 16px;}
+[data-testid="stMetricValue"] {font-variant-numeric: tabular-nums;}
+[data-testid="stMetricLabel"] p {color:#9FB3CF; font-size:0.85rem;}
+.badge {display:inline-block; margin:2px 6px 8px 0; padding:3px 10px; border-radius:999px;
+        background:#13294B; color:#C9D6E8; font-size:0.8rem; border:1px solid #1E3A64;}
+</style>
+"""
 
-st.title("Liga Mexicana del Pacífico · Temporada 2026-27")
-st.caption(f"Datos al {est['actualizado']} · Fuente: {datos['_origen']} · Modelo Elo + Monte Carlo")
 
-k1, k2, k3, k4 = st.columns(4)
-k1.metric("Juegos jugados", f"{est['n_jugados']}", f"{est['n_pendientes']} pendientes", delta_color="off")
-k2.metric("Líder (pts. totales prov.)", tabla.Equipo.iloc[0], int(tabla["Pts total (prov.)"].iloc[0]))
-k3.metric("Mejor ataque", tabla.sort_values("Carreras/j", ascending=False).Equipo.iloc[0])
-k4.metric("Favorito al título (modelo)", favorito_base, f"{base['campeon'].max():.1%}", delta_color="off")
+def css_tabla(df):
+    """Estilo por celda: sombreado de playoffs (1-8), corte entre 8 y 9, punto de color y signo de diferencia."""
+    out = pd.DataFrame("", index=df.index, columns=df.columns)
+    for i, fila in df.iterrows():
+        base = "background-color: rgba(79,195,247,0.10);" if fila["Pos"] <= 8 else ""
+        if fila["Pos"] == 9:
+            base += f" border-top: 2px solid {ACENTO};"
+        out.loc[i, :] = base
+        out.loc[i, "●"] = base + f" color: {COLORES.get(fila['Equipo'], '#8FA3BF')}; font-size: 1.3em;"
+        dif = fila["Dif. carreras"]
+        if dif > 0:
+            out.loc[i, "Dif. carreras"] = base + " color: #7FD99B;"
+        elif dif < 0:
+            out.loc[i, "Dif. carreras"] = base + " color: #FF8A80;"
+    return out
 
-tab_tabla, tab_pred, tab_hist = st.tabs(["Tabla", "Predicción de campeón", "Histórico"])
 
-with tab_tabla:
-    st.caption("Orden por puntos totales provisionales (1.ª vuelta oficial + 2.ª vuelta según la posición actual). "
-               "Las 8 primeras posiciones (sombreadas) clasifican a playoffs. Haz clic en un encabezado para ordenar.")
-    estilo = tabla.style.apply(
-        lambda fila: ["background-color: rgba(11,110,117,0.14)"] * len(fila) if fila["Pos"] <= 8 else [""] * len(fila),
-        axis=1,
-    ).format({"PCT": "{:.3f}", "Carreras/j": "{:.2f}", "Recibidas/j": "{:.2f}",
-              "Pts 2.ª (prov.)": "{:g}", "Pts 1.ª": "{:g}", "Pts total (prov.)": "{:g}",
-              "Dif. carreras": "{:+d}", "Elo": "{:.0f}"})
-    st.dataframe(estilo, hide_index=True, height=460)
+# ---------------------------------------------------------------- páginas
+def tablero():
+    st.markdown(CSS, unsafe_allow_html=True)
+    datos = cargar_temporada()
+    est = construir_estado(datos)
+    tabla = tabla_posiciones(est)
+    base = simular(est, tuple([0] * len(est["pendientes"])), N_SIM_BASE, SEED_BASE)
+    nombres = [e["nombre"] for e in est["equipos"]]
+    favorito_base = nombres[int(np.argmax(base["campeon"]))]
 
-with tab_pred:
-    if "seed" not in st.session_state:
-        st.session_state.seed = SEED_BASE
-    if "reset_id" not in st.session_state:
-        st.session_state.reset_id = 0
+    st.title("Liga Mexicana del Pacífico · Temporada 2026-27")
+    badges = [f"Datos al {est['actualizado']}", f"Fuente: {datos['_origen']}",
+              "Modelo: Elo + Monte Carlo", "Proyecto personal · sin fines de lucro"]
+    st.markdown(" ".join(f'<span class="badge">{b}</span>' for b in badges), unsafe_allow_html=True)
 
-    c1, c2, c3 = st.columns([1.2, 1, 1])
-    n_sim = c1.selectbox("Simulaciones", [10000, 20000, 100000], index=1)
-    if c2.button("Nueva simulación", use_container_width=True):
-        st.session_state.seed = int(np.random.randint(0, 10**9))
-    if c3.button("Quitar escenarios", use_container_width=True):
-        st.session_state.reset_id += 1  # reinicia la tabla de juegos
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Juegos jugados", f"{est['n_jugados']}", f"{est['n_pendientes']} pendientes por jugar",
+              delta_color="off")
+    k2.metric("Líder por puntos totales (prov.)", tabla.Equipo.iloc[0],
+              f"{int(tabla['Pts total (prov.)'].iloc[0])} pts provisionales", delta_color="off")
+    k3.metric("Mejor ataque (carreras por juego)", tabla.sort_values("Carreras/j", ascending=False).Equipo.iloc[0],
+              f"{tabla['Carreras/j'].max():.2f} por juego", delta_color="off")
+    k4.metric("Favorito al título (modelo)", favorito_base,
+              f"{base['campeon'].max():.1%} de probabilidad de título", delta_color="off")
 
-    st.markdown("**Juegos pendientes y escenarios.** Por defecto el modelo decide cada juego según el Elo. "
-                "Cambia el resultado de un juego para fijarlo y ver cómo cambia la predicción.")
-    juegos = pd.DataFrame({
-        "Fecha": [fecha_corta(f) for _, _, f in est["pendientes"]],
-        "Local": [h for h, _, _ in est["pendientes"]],
-        "Visitante": [a for _, a, _ in est["pendientes"]],
-        "P(local)": prob_local(est) * 100,
-        "Resultado": "Modelo",
-    })
-    editada = st.data_editor(
-        juegos,
-        key=f"juegos_{st.session_state.reset_id}",
-        hide_index=True,
-        disabled=["Fecha", "Local", "Visitante", "P(local)"],
-        column_config={
-            "P(local)": st.column_config.NumberColumn("P(local)", format="%.1f%%"),
-            "Resultado": st.column_config.SelectboxColumn("Resultado", options=list(OPCIONES), required=True),
-        },
-        height=340,
-    )
-    ov = tuple(int(OPCIONES[r]) for r in editada["Resultado"])
-    fijados = sum(1 for v in ov if v)
+    tab_tabla, tab_pred, tab_hist = st.tabs(["Tabla", "Predicción de campeón", "Histórico"])
 
-    cur = simular(est, ov, n_sim, st.session_state.seed)
-    base_mismo_n = simular(est, tuple([0] * len(ov)), n_sim, SEED_BASE)
-    fav = int(np.argmax(cur["campeon"]))
-    top3 = np.argsort(-cur["campeon"])[:3]
-    texto = (f"**Favorito: {nombres[fav]}** con {cur['campeon'][fav]:.1%} de ser campeón. "
-             "Top 3: " + ", ".join(f"{nombres[i]} ({cur['campeon'][i]:.1%})" for i in top3) + ".")
-    if fijados:
-        texto += f"  \n*Escenario con {fijados} resultado(s) fijado(s).*"
-    st.markdown(texto)
+    with tab_tabla:
+        st.caption("Orden por puntos totales provisionales (1.ª vuelta oficial + 2.ª vuelta según la posición actual). "
+                   "Los 8 primeros (sombreados) clasifican a playoffs; la línea marca el corte. "
+                   "Haz clic en un encabezado para ordenar.")
+        vista = tabla.copy()
+        vista.insert(1, "●", "●")
+        estilo = vista.style.apply(css_tabla, axis=None).format({
+            "PCT": "{:.3f}", "Carreras/j": "{:.2f}", "Recibidas/j": "{:.2f}",
+            "Pts 2.ª (prov.)": "{:g}", "Pts 1.ª": "{:g}", "Pts total (prov.)": "{:g}",
+            "Dif. carreras": "{:+d}", "Elo": "{:.0f}"})
+        st.dataframe(estilo, hide_index=True, height=(len(vista) + 1) * 35 + 3)
 
-    tabla_pred = pd.DataFrame({
-        "Equipo": nombres,
-        "Playoffs": cur["playoffs"] * 100,
-        "Final": cur["final"] * 100,
-        "Campeón": cur["campeon"] * 100,
-        "Cambio": (cur["campeon"] - base_mismo_n["campeon"]) * 100,
-    }).sort_values("Campeón", ascending=False).reset_index(drop=True)
-    st.dataframe(
-        tabla_pred, hide_index=True,
-        column_config={
-            "Playoffs": st.column_config.ProgressColumn("Playoffs", format="%.1f%%", min_value=0, max_value=100),
-            "Final": st.column_config.NumberColumn("Final", format="%.1f%%"),
-            "Campeón": st.column_config.ProgressColumn("Campeón", format="%.1f%%", min_value=0, max_value=100),
-            "Cambio": st.column_config.NumberColumn("Cambio vs. modelo", format="%+.2f pp"),
-        },
-    )
-    st.caption("Cambio = diferencia en puntos porcentuales frente al modelo sin escenarios, con el mismo número de "
-               "simulaciones y la misma semilla. Con \"Nueva simulación\" la semilla cambia y el cambio tiene ruido.")
+    with tab_pred:
+        if "seed" not in st.session_state:
+            st.session_state.seed = SEED_BASE
+        if "reset_id" not in st.session_state:
+            st.session_state.reset_id = 0
 
-    with st.expander("Cómo funciona el modelo y sus límites"):
-        st.markdown("""
+        st.selectbox("Modelo", ["Elo + Monte Carlo"],
+                     help="Próximamente: comparar con otros modelos sin cambiar esta vista.")
+        c1, c2, c3 = st.columns([1.2, 1, 1])
+        n_sim = c1.selectbox("Simulaciones", [10000, 20000, 100000], index=1)
+        if c2.button("Nueva simulación", use_container_width=True):
+            st.session_state.seed = int(np.random.randint(0, 10**9))
+        if c3.button("Quitar escenarios", use_container_width=True):
+            st.session_state.reset_id += 1  # reinicia la tabla de juegos
+
+        st.markdown("**Juegos pendientes y escenarios.** Por defecto el modelo decide cada juego según el Elo. "
+                    "Cambia el resultado de un juego para fijarlo y ver cómo cambia la predicción.")
+        juegos = pd.DataFrame({
+            "Fecha": [fecha_corta(f) for _, _, f in est["pendientes"]],
+            "Local": [h for h, _, _ in est["pendientes"]],
+            "Visitante": [a for _, a, _ in est["pendientes"]],
+            "P(local)": prob_local(est) * 100,
+            "Resultado": "Modelo",
+        })
+        editada = st.data_editor(
+            juegos,
+            key=f"juegos_{st.session_state.reset_id}",
+            hide_index=True,
+            disabled=["Fecha", "Local", "Visitante", "P(local)"],
+            column_config={
+                "P(local)": st.column_config.NumberColumn("P(local)", format="%.1f%%"),
+                "Resultado": st.column_config.SelectboxColumn("Resultado", options=list(OPCIONES), required=True),
+            },
+            height=340,
+        )
+        ov = tuple(int(OPCIONES[r]) for r in editada["Resultado"])
+        fijados = sum(1 for v in ov if v)
+
+        cur = simular(est, ov, n_sim, st.session_state.seed)
+        base_mismo_n = simular(est, tuple([0] * len(ov)), n_sim, SEED_BASE)
+        fav = int(np.argmax(cur["campeon"]))
+        top3 = np.argsort(-cur["campeon"])[:3]
+        texto = (f"**Favorito: {nombres[fav]}** con {cur['campeon'][fav]:.1%} de probabilidad de ser campeón. "
+                 "Top 3: " + ", ".join(f"{nombres[i]} ({cur['campeon'][i]:.1%})" for i in top3) + ".")
+        if fijados:
+            texto += f"  \n*Escenario con {fijados} resultado(s) fijado(s).*"
+        st.markdown(texto)
+
+        tabla_pred = pd.DataFrame({
+            "Equipo": nombres,
+            "Playoffs": cur["playoffs"] * 100,
+            "Final": cur["final"] * 100,
+            "Campeón": cur["campeon"] * 100,
+            "Cambio": (cur["campeon"] - base_mismo_n["campeon"]) * 100,
+        }).sort_values("Campeón", ascending=False).reset_index(drop=True)
+        st.dataframe(
+            tabla_pred, hide_index=True,
+            column_config={
+                "Playoffs": st.column_config.ProgressColumn("Playoffs (%)", format="%.1f%%", min_value=0, max_value=100),
+                "Final": st.column_config.NumberColumn("Llega a la final (%)", format="%.1f%%"),
+                "Campeón": st.column_config.ProgressColumn("Campeón (%)", format="%.1f%%", min_value=0, max_value=100),
+                "Cambio": st.column_config.NumberColumn("Cambio vs. modelo (pp)", format="%+.2f pp"),
+            },
+        )
+        st.caption("Cambio = diferencia en puntos porcentuales frente al modelo sin escenarios, con el mismo número de "
+                   "simulaciones y la misma semilla. Con \"Nueva simulación\" la semilla cambia y el cambio tiene ruido.")
+
+        with st.expander("Cómo funciona el modelo y sus límites"):
+            st.markdown("""
 - **Elo por equipo:** se ajusta con las 20 temporadas (5,835 juegos) y se actualiza con los juegos ya jugados de 2026-27.
 - **Probabilidad de cada juego:** una regresión logística convierte la diferencia de Elo (con ventaja de local) en probabilidad de victoria.
 - **Validación de probabilidades:** probamos logística, gradient boosting y recalibración del Elo en pruebas fuera de muestra; ninguna mejora al Elo actual. Detalle en `docs/modelo_probabilidades.md`.
@@ -350,14 +405,54 @@ with tab_pred:
 - **Límites:** solo usa resultados. No considera lesiones, rotaciones ni refuerzos. Con 20 campeones, las probabilidades son orientativas.
 """)
 
-with tab_hist:
-    camp = campeones_historicos()
-    izq, der = st.columns(2)
-    izq.subheader("Campeones por temporada")
-    izq.dataframe(camp.rename(columns={"temporada": "Temporada", "equipo": "Campeón"}),
-                  hide_index=True, height=520)
-    titulos = camp.equipo.value_counts().rename_axis("Equipo").reset_index(name="Títulos")
-    der.subheader("Títulos por equipo (2006-07 a 2025-26)")
-    der.dataframe(titulos, hide_index=True,
-                  column_config={"Títulos": st.column_config.ProgressColumn(
-                      "Títulos", format="%d", min_value=0, max_value=int(titulos["Títulos"].max()))})
+    with tab_hist:
+        camp = campeones_historicos()
+        izq, der = st.columns(2)
+        izq.subheader("Campeones por temporada")
+        izq.dataframe(camp.rename(columns={"temporada": "Temporada", "equipo": "Campeón"}),
+                      hide_index=True, height=520)
+        titulos = camp.equipo.value_counts().rename_axis("Equipo").reset_index(name="Títulos")
+        der.subheader("Títulos por equipo (2006-07 a 2025-26)")
+        der.dataframe(titulos, hide_index=True,
+                      column_config={"Títulos": st.column_config.ProgressColumn(
+                          "Títulos", format="%d", min_value=0, max_value=int(titulos["Títulos"].max()))})
+
+    st.divider()
+    st.page_link(pagina_aviso, label="Aviso de privacidad y nota del proyecto", icon="🔒")
+
+
+def aviso():
+    st.title("Aviso de privacidad y nota del proyecto")
+    st.markdown("""
+**Última actualización:** 10 de diciembre de 2026.
+
+**Naturaleza del proyecto.** *Predicciones LMP 2026-27* es un proyecto personal de portafolio y de análisis estadístico
+y deportivo. Es público y gratuito, y no tiene fines de lucro ni comerciales.
+
+**Responsable.** Diego Garibay, desarrollador del proyecto.
+
+**Qué datos se muestran.** Las estadísticas que aparecen provienen de la API pública de MLB Stats (liga 132) y, si no
+responde, de una copia local. Las probabilidades y escenarios son salidas de modelos propios (Elo, regresión logística y
+simulación Monte Carlo). Son orientativas y no constituyen apuestas ni consejo de ningún tipo.
+
+**Datos personales.** El sitio no pide registro, no tiene formularios ni cuentas de usuario, y no recaba datos personales
+identificables. Tampoco usa herramientas de analítica, rastreo ni publicidad de terceros (por ejemplo, Google Analytics).
+No se venden ni se ceden datos a terceros.
+
+**Cookies y servicio de alojamiento.** La aplicación se aloja en Streamlit Community Cloud. Streamlit usa cookies técnicas
+necesarias para que la aplicación funcione. Como proveedor de alojamiento, Streamlit puede registrar datos técnicos de
+acceso (como dirección IP y tipo de navegador) conforme a su propia política de privacidad, que conviene consultar.
+
+**Independencia.** Es un desarrollo independiente. No tiene afiliación oficial con la Liga Mexicana del Pacífico, con sus
+clubes ni con sus patrocinadores. Los nombres de los equipos y sus colores se usan solo para identificarlos.
+
+**Cambios.** Si en el futuro se agrega analítica u otro servicio que recabe datos, este aviso se actualizará antes de hacerlo.
+
+*Este texto es informativo y no constituye asesoría legal.*
+""")
+
+
+# ---------------------------------------------------------------- navegación
+pagina_tablero = st.Page(tablero, title="Predicción LMP", icon="⚾", default=True)
+pagina_aviso = st.Page(aviso, title="Aviso de privacidad", icon="🔒")
+st.navigation([pagina_tablero, pagina_aviso]).run()

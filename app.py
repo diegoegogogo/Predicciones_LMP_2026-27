@@ -245,19 +245,18 @@ def fecha_corta(f):
 
 
 # ---------------------------------------------------------------- estilo
-# Colores estimados desde la franja de la imagen de referencia (ver UX_UI.md).
-# La asignación a cada club es provisional: confirmar antes de publicar.
+# Colores por club según la lista del proyecto. Varios son estimados o no confirmados oficialmente.
 COLORES = {
-    "Águilas de Mexicali": "#D61920",
+    "Águilas de Mexicali": "#D91E2A",
     "Algodoneros de Guasave": "#1A3668",
     "Cañeros de Los Mochis": "#1B5E3A",
-    "Charros de Jalisco": "#1E3F8A",
+    "Charros de Jalisco": "#D61920",
     "Jaguares de Nayarit": "#142447",
-    "Mayos de Navojoa": "#D91E2A",
+    "Mayos de Navojoa": "#C81D25",
     "Naranjeros de Hermosillo": "#E85D1A",
-    "Tomateros de Culiacán": "#5A182D",
-    "Venados de Mazatlán": "#C81D25",
-    "Yaquis de Obregón": "#0F2342",
+    "Tomateros de Culiacán": "#641737",
+    "Venados de Mazatlán": "#FF0000",
+    "Yaquis de Obregón": "#003D83",
 }
 ACENTO = "#4FC3F7"
 CSS = """

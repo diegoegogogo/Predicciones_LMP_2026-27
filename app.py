@@ -262,7 +262,8 @@ ACENTO = "#4FC3F7"
 CSS = """
 <style>
 [data-testid="stMetric"] {background:#0E2140; border:1px solid #1E3A64; border-radius:12px; padding:14px 16px;}
-[data-testid="stMetricValue"] {font-variant-numeric: tabular-nums;}
+[data-testid="stMetricValue"] {font-variant-numeric: tabular-nums; font-size: 1.5rem; line-height: 1.25;}
+[data-testid="stMetricValue"] div {white-space: normal !important; overflow: visible !important; text-overflow: clip !important;}
 [data-testid="stMetricLabel"] p {color:#9FB3CF; font-size:0.85rem;}
 .badge {display:inline-block; margin:2px 6px 8px 0; padding:3px 10px; border-radius:999px;
         background:#13294B; color:#C9D6E8; font-size:0.8rem; border:1px solid #1E3A64;}
@@ -285,6 +286,42 @@ def css_tabla(df):
         elif dif < 0:
             out.loc[i, "Dif. carreras"] = base + " color: #FF8A80;"
     return out
+
+
+COMP = ROOT / "data" / "comparacion"
+
+
+def tabla_comparacion():
+    """Resultados fuera de muestra (temporadas 2017-18 a 2025-26) de Elo y de las alternativas probadas."""
+    prueba = pd.read_csv(COMP / "benchmark_optimizado_prueba.csv")
+    platt = pd.read_csv(COMP / "recalibracion_elo_prueba.csv")
+    platt = platt[platt.modelo == "Elo + Platt walk-forward"].iloc[0]
+    filas = [{"Modelo": "Elo (el que usa la app)", "Log-loss": float(prueba.loc[0, "log_loss"]),
+              "Dif. vs Elo": 0.0, "IC 95 %": "—", "Temporadas mejores que Elo": "—"}]
+    for _, r in prueba[prueba.modelo != "Elo"].iterrows():
+        filas.append({"Modelo": "Regresión logística" if "Logistic" in r.modelo else "Gradient boosting",
+                      "Log-loss": float(r.log_loss), "Dif. vs Elo": float(r.dif_vs_elo),
+                      "IC 95 %": f"[{r.ic95_bajo:+.4f}, {r.ic95_alto:+.4f}]",
+                      "Temporadas mejores que Elo": r.temporadas_mejor_que_elo})
+    filas.append({"Modelo": "Elo + recalibración logística", "Log-loss": float(platt.log_loss),
+                  "Dif. vs Elo": float(platt.dif_vs_crudo),
+                  "IC 95 %": f"[{platt.ic95_bajo:+.4f}, {platt.ic95_alto:+.4f}]",
+                  "Temporadas mejores que Elo": platt.temporadas_mejor_que_crudo})
+    df = pd.DataFrame(filas)
+    df["Veredicto"] = [
+        "Referencia" if m.startswith("Elo (") else
+        ("Sin diferencia significativa" if lo <= 0 <= hi else ("Peor que el Elo" if d > 0 else "Mejor que el Elo"))
+        for m, d, lo, hi in zip(df.Modelo, df["Dif. vs Elo"],
+                                [float(x.strip("[]").split(",")[0]) if x != "—" else 0 for x in df["IC 95 %"]],
+                                [float(x.strip("[]").split(",")[1]) if x != "—" else 0 for x in df["IC 95 %"]])
+    ]
+    return df
+
+
+def tabla_muestra_completa():
+    return pd.read_csv(COMP / "benchmark_juegos_metricas.csv").rename(columns={
+        "modelo": "Modelo", "juegos_evaluados": "Juegos", "log_loss": "Log-loss",
+        "brier_score": "Brier", "accuracy": "Accuracy"})
 
 
 # ---------------------------------------------------------------- páginas
@@ -312,7 +349,7 @@ def tablero():
     k4.metric("Favorito al título (modelo)", favorito_base,
               f"{base['campeon'].max():.1%} de probabilidad de título", delta_color="off")
 
-    tab_tabla, tab_pred, tab_hist = st.tabs(["Tabla", "Predicción de campeón", "Histórico"])
+    tab_tabla, tab_pred, tab_hist, tab_cmp = st.tabs(["Tabla", "Predicción de campeón", "Histórico", "Comparación de modelos"])
 
     with tab_tabla:
         st.caption("Orden por puntos totales provisionales (1.ª vuelta oficial + 2.ª vuelta según la posición actual). "
@@ -415,6 +452,24 @@ def tablero():
         der.dataframe(titulos, hide_index=True,
                       column_config={"Títulos": st.column_config.ProgressColumn(
                           "Títulos", format="%d", min_value=0, max_value=int(titulos["Títulos"].max()))})
+
+    with tab_cmp:
+        st.markdown("**¿Mejora el Elo algún otro modelo?** No. La app sigue usando el Elo para todas las probabilidades. "
+                    "Cada modelo se evalúa con la temporada siguiente, entrenado solo con temporadas anteriores.")
+        st.dataframe(tabla_comparacion(), hide_index=True, column_config={
+            "Log-loss": st.column_config.NumberColumn(format="%.5f"),
+            "Dif. vs Elo": st.column_config.NumberColumn(format="%+.5f"),
+        })
+        st.caption("Prueba: temporadas 2017-18 a 2025-26 (2,855 juegos decididos), evaluada una sola vez. "
+                   "Log-loss menor es mejor. El IC 95 % se calcula por bootstrap de temporadas.")
+        with st.expander("Muestra completa (2009-10 a 2025-26, walk-forward)"):
+            st.dataframe(tabla_muestra_completa(), hide_index=True, column_config={
+                "Log-loss": st.column_config.NumberColumn(format="%.5f"),
+                "Brier": st.column_config.NumberColumn(format="%.5f"),
+                "Accuracy": st.column_config.NumberColumn(format="%.3f"),
+            })
+            st.caption("La fila de ensamble (Elo + logística) se incluye en el cálculo de muestra completa, pero no se "
+                       "validó en un bloque de prueba separado. La app no la usa.")
 
     st.divider()
     st.page_link(pagina_aviso, label="Aviso de privacidad y nota del proyecto", icon="🔒")

@@ -73,6 +73,8 @@ Platt no mejora el log-loss y empeora un poco la calibración en prueba (ECE 0.0
 - Ni la logística, ni el gradient boosting, ni la recalibración con logística mejoran al Elo en validación fuera de muestra.
 - La diferencia entre modelos es pequeña: predecir un juego individual es difícil, y la accuracy ronda 55 %.
 - **Decisión:** la app mantiene el modelo actual sin cambios.
+- La regresión logística y el gradient boosting están disponibles en el selector de modelo de la app solo como comparación (forma reciente congelada al día de corte; código en `scripts/modelos_alternativos.py`). El modelo principal sigue siendo Elo + Monte Carlo.
+- La página **Metodología** de la app explica estos modelos para un público general.
 
 ## 4. Límites
 

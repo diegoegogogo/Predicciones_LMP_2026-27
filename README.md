@@ -12,9 +12,11 @@
 
 - **Tabla de posiciones** de la temporada 2026-27 con datos de la API pública de MLB Stats, puntos provisionales de la 2.ª vuelta y la zona de clasificación a playoffs.
 - **Probabilidades por equipo** de clasificar a playoffs, llegar a la final y ser campeón, calculadas con miles de simulaciones del resto de la temporada.
+- **Selector de modelo:** el Elo es el modelo principal; la regresión logística y el gradient boosting se pueden elegir para comparar cómo cambian las probabilidades.
 - **Escenarios interactivos:** fija el resultado de cualquier juego pendiente y ve cómo cambian las probabilidades frente al modelo base.
 - **Comparación de modelos:** resultados fuera de muestra del Elo contra regresión logística, gradient boosting y una recalibración del propio Elo.
 - **Histórico** de campeones y títulos por equipo desde 2006-07.
+- **Página de Metodología:** explica Elo, Monte Carlo, regresión logística, gradient boosting y recalibración logística, en general y como se aplican en este proyecto.
 
 ## Resultados principales
 
@@ -40,11 +42,13 @@ Comparación fuera de muestra (temporadas 2017-18 a 2025-26, log-loss menor es m
 3. **Simulación Monte Carlo.** Se simulan los juegos pendientes, se asignan los puntos de la 2.ª vuelta por posición (10, 9, 8 … 3.5), se arma la siembra y se juegan los playoffs a 7 juegos con formato 2-3-2.
 4. **Validación sin fuga de información.** Cada modelo se evalúa en una temporada usando solo datos de temporadas anteriores (*walk-forward*). Los hiperparámetros se eligen con un bloque de validación (2009-10 a 2016-17) y el bloque de prueba se evalúa una sola vez.
 
-El detalle de las pruebas está en [`docs/modelo_probabilidades.md`](docs/modelo_probabilidades.md).
+En la app, la regresión logística y el gradient boosting usan el Elo más la forma reciente (carreras y victorias de los últimos 10 y 20 juegos) y los días de descanso. La forma se congela al día de corte para los juegos simulados.
+
+La explicación para aficionados está en la página **Metodología** de la app; el detalle técnico de las pruebas, en [`docs/modelo_probabilidades.md`](docs/modelo_probabilidades.md).
 
 ## Tecnologías
 
-Python · pandas · NumPy · scikit-learn (benchmark) · Streamlit · API de MLB Stats
+Python · pandas · NumPy · scikit-learn · Streamlit · API de MLB Stats
 
 ## Ejecutar en local
 
@@ -60,9 +64,10 @@ La app consulta la API de MLB Stats al iniciar. Si no hay conexión, usa la copi
 ## Estructura del repositorio
 
 ```
-├── app.py                       # App de Streamlit: interfaz, simulación y aviso de privacidad
+├── app.py                       # App de Streamlit: tablero, simulación, metodología y aviso de privacidad
 ├── scripts/
-│   └── predecir_2026_27.py      # Elo histórico, regresión logística y reglas de la temporada
+│   ├── predecir_2026_27.py      # Elo histórico, conversión logística y reglas de la temporada
+│   └── modelos_alternativos.py  # Regresión logística y gradient boosting (modelos de comparación)
 ├── data/
 │   ├── juegos_lmp.csv           # 5,835 juegos históricos (2006-07 a 2025-26)
 │   ├── standings_lmp.csv        # Tablas finales y campeones por temporada

@@ -18,9 +18,11 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import predecir_2026_27 as m  # noqa: E402  (lógica Elo y reglas de la temporada)
+import modelos_alternativos as alt  # noqa: E402  (regresión logística y gradient boosting)
 
 RAW = ROOT / "data" / "raw_mlb_api"
 STANDINGS_CSV = ROOT / "data" / "standings_lmp.csv"
+JUEGOS_CSV = ROOT / "data" / "juegos_lmp.csv"
 BASE_URL = "https://statsapi.mlb.com/api/v1"
 FUENTES = {
     "2026_standings.json": f"{BASE_URL}/standings?leagueId=132&season=2026&standingsTypes=regularSeason",
@@ -30,6 +32,8 @@ FUENTES = {
 }
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 OPCIONES = {"Modelo": 0, "Gana local": 1, "Gana visitante": 2}
+MODELOS = {"Elo + Monte Carlo": "elo", "Regresión logística + Monte Carlo": "logit",
+           "Gradient boosting + Monte Carlo": "gb"}
 SEED_BASE = 42
 N_SIM_BASE = 20000
 
@@ -91,12 +95,15 @@ def construir_estado(datos):
     sched = {k: v for k, v in sched.items() if k not in played}
 
     orden = lambda kv: (kv[1][0], kv[1][1], kv[1][2], kv[0])  # noqa: E731
-    for _, (_, _, _, g) in sorted(played.items(), key=orden):
+    jugados = []
+    for _, (fecha, _, _, g) in sorted(played.items(), key=orden):
         h, a = g["teams"]["home"], g["teams"]["away"]
         ht, at = m.norm_team(h["team"]["name"]), m.norm_team(a["team"]["name"])
         rh, ra = ratings[ht], ratings[at]
         eh = 1.0 / (1.0 + 10.0 ** ((ra - (rh + H)) / 400.0))
         sh = 1.0 if h.get("isWinner") else (0.0 if a.get("isWinner") else 0.5)
+        jugados.append(dict(fecha=fecha, local=ht, visitante=at, y=sh,
+                            cl=h.get("score", np.nan), cv=a.get("score", np.nan)))
         delta = m.K_OPT * (sh - eh)
         ratings[ht], ratings[at] = rh + delta, ra - delta
 
@@ -110,7 +117,7 @@ def construir_estado(datos):
         "actualizado": max(v[0] for v in played.values()),
         "n_jugados": len(played), "n_pendientes": len(pendientes),
         "coef": float(coef), "intercept": float(intercept), "escala": list(m.ESCALA_PUNTOS_10),
-        "equipos": equipos, "pendientes": pendientes,
+        "H": float(H), "equipos": equipos, "pendientes": pendientes, "jugados": jugados,
     }
 
 
@@ -120,9 +127,45 @@ def campeones_historicos():
     return df[df["fue_campeon"] == 1][["temporada", "equipo"]].sort_values("temporada").reset_index(drop=True)
 
 
+# ---------------------------------------------------------------- probabilidades por modelo
+@st.cache_resource(show_spinner="Entrenando los modelos alternativos con la historia...")
+def modelos_entrenados():
+    return alt.entrenar(pd.read_csv(JUEGOS_CSV))
+
+
+@st.cache_data(show_spinner=False)
+def probabilidades(est, modelo):
+    """Devuelve (pm, p_juegos).
+
+    pm[i, j]: P(gana el local i contra el visitante j); se usa en playoffs.
+    p_juegos: P(gana local) en cada juego pendiente de temporada regular.
+    Elo: logística sobre la diferencia de Elo. Modelos alternativos: forma reciente congelada al día de corte;
+    en temporada regular el descanso sale del calendario y en playoffs se asume igual para ambos equipos.
+    """
+    eq = est["equipos"]
+    nombres = [e["nombre"] for e in eq]
+    idx = {x: i for i, x in enumerate(nombres)}
+    elo = np.array([e["elo"] for e in eq])
+    gh = np.array([idx[h] for h, _, _ in est["pendientes"]], dtype=int)
+    ga = np.array([idx[a] for _, a, _ in est["pendientes"]], dtype=int)
+    if modelo == "elo":
+        pm = 1.0 / (1.0 + np.exp(-(est["intercept"] + est["coef"] * (elo[:, None] - elo[None, :]))))
+        return pm, pm[gh, ga]
+
+    clf = modelos_entrenados()[modelo]
+    p_elo_par = 1.0 / (1.0 + 10.0 ** ((elo[None, :] - (elo[:, None] + est["H"])) / 400.0))
+    forma = alt.forma_al_corte(pd.read_csv(JUEGOS_CSV), est["jugados"])
+    pares = [(nombres[i], nombres[j], None) for i in range(len(nombres)) for j in range(len(nombres))]
+    cero = np.zeros(len(pares))
+    pm = alt.probabilidades(clf, p_elo_par.reshape(-1), forma, pares, cero, cero).reshape(len(nombres), -1)
+    dh, da = alt.descanso_pendientes(est["jugados"], est["pendientes"])
+    p_juegos = alt.probabilidades(clf, p_elo_par[gh, ga], forma, est["pendientes"], dh, da)
+    return pm, p_juegos
+
+
 # ---------------------------------------------------------------- simulación
 @st.cache_data(show_spinner=False)
-def simular(est, ov, n_sim, seed):
+def simular(est, ov, n_sim, seed, modelo="elo"):
     """Monte Carlo de la temporada regular y playoffs (misma lógica que predecir_2026_27.py).
 
     ov: resultado fijado por juego pendiente (0 = modelo, 1 = gana local, 2 = gana visitante).
@@ -131,8 +174,7 @@ def simular(est, ov, n_sim, seed):
     n = len(eq)
     nombres = [e["nombre"] for e in eq]
     idx = {x: i for i, x in enumerate(nombres)}
-    elo = np.array([e["elo"] for e in eq])
-    pm = 1.0 / (1.0 + np.exp(-(est["intercept"] + est["coef"] * (elo[:, None] - elo[None, :]))))
+    pm, p_juegos = probabilidades(est, modelo)
     gh = np.array([idx[h] for h, _, _ in est["pendientes"]])
     ga = np.array([idx[a] for _, a, _ in est["pendientes"]])
     ov = np.asarray(ov)
@@ -145,7 +187,7 @@ def simular(est, ov, n_sim, seed):
     for k in range(len(gh)):
         h, a = gh[k], ga[k]
         u = rng.random(n_sim)  # se consume siempre, para que fijar un juego no mueva al resto
-        hw = (u < pm[h, a]) if ov[k] == 0 else np.full(n_sim, ov[k] == 1)
+        hw = (u < p_juegos[k]) if ov[k] == 0 else np.full(n_sim, ov[k] == 1)
         x = hw.astype(float)
         wt[:, h] += x; lt[:, a] += x; w2[:, h] += x; l2[:, a] += x
         wt[:, a] += 1 - x; lt[:, h] += 1 - x; w2[:, a] += 1 - x; l2[:, h] += 1 - x
@@ -206,14 +248,9 @@ def simular(est, ov, n_sim, seed):
     return {"playoffs": playoffs / n_sim, "final": final / n_sim, "campeon": campeon / n_sim}
 
 
-def prob_local(est):
-    """Probabilidad de victoria local de cada juego pendiente, según el modelo."""
-    eq = est["equipos"]
-    nombres = [e["nombre"] for e in eq]
-    idx = {x: i for i, x in enumerate(nombres)}
-    elo = np.array([e["elo"] for e in eq])
-    pm = 1.0 / (1.0 + np.exp(-(est["intercept"] + est["coef"] * (elo[:, None] - elo[None, :]))))
-    return np.array([pm[idx[h], idx[a]] for h, a, _ in est["pendientes"]])
+def prob_local(est, modelo="elo"):
+    """Probabilidad de victoria local de cada juego pendiente, según el modelo elegido."""
+    return probabilidades(est, modelo)[1]
 
 
 # ---------------------------------------------------------------- tablas
@@ -359,7 +396,7 @@ def tablero():
     st.markdown('<h1 class="titulo-app">Liga Mexicana del Pacífico · Temporada <span class="nw">2026-27</span></h1>',
                 unsafe_allow_html=True)
     badges = [f"Datos al {est['actualizado']}", f"Fuente: {datos['_origen']}",
-              "Modelo: Elo + Monte Carlo", "Proyecto personal · sin fines de lucro"]
+              "Modelo principal: Elo + Monte Carlo", "Proyecto personal · sin fines de lucro"]
     st.markdown(" ".join(f'<span class="badge">{b}</span>' for b in badges), unsafe_allow_html=True)
 
     k1, k2, k3, k4 = st.columns(4)
@@ -392,8 +429,15 @@ def tablero():
         if "reset_id" not in st.session_state:
             st.session_state.reset_id = 0
 
-        st.selectbox("Modelo", ["Elo + Monte Carlo"],
-                     help="Próximamente: comparar con otros modelos sin cambiar esta vista.")
+        nombre_modelo = st.selectbox(
+            "Modelo", list(MODELOS),
+            help="El Elo es el modelo principal. Los otros dos se incluyen para comparar: en pruebas fuera de "
+                 "muestra no lo superan (ver la pestaña Comparación de modelos).")
+        modelo = MODELOS[nombre_modelo]
+        if modelo != "elo":
+            st.info("Modelo de comparación: no supera al Elo en pruebas fuera de muestra. Usa el Elo más la forma "
+                    "reciente (carreras y victorias de los últimos 10 y 20 juegos) y los días de descanso. La forma se "
+                    "congela al día de hoy para todos los juegos simulados; el descanso sale del calendario.")
         c1, c2, c3 = st.columns([1.2, 1, 1])
         n_sim = c1.selectbox("Simulaciones", [10000, 20000, 100000], index=1)
         if c2.button("Nueva simulación", use_container_width=True):
@@ -401,13 +445,13 @@ def tablero():
         if c3.button("Quitar escenarios", use_container_width=True):
             st.session_state.reset_id += 1  # reinicia la tabla de juegos
 
-        st.markdown("**Juegos pendientes y escenarios.** Por defecto el modelo decide cada juego según el Elo. "
+        st.markdown("**Juegos pendientes y escenarios.** Por defecto el modelo elegido decide cada juego. "
                     "Cambia el resultado de un juego para fijarlo y ver cómo cambia la predicción.")
         juegos = pd.DataFrame({
             "Fecha": [fecha_corta(f) for _, _, f in est["pendientes"]],
             "Local": [h for h, _, _ in est["pendientes"]],
             "Visitante": [a for _, a, _ in est["pendientes"]],
-            "P(local)": prob_local(est) * 100,
+            "P(local)": prob_local(est, modelo) * 100,
             "Resultado": "Modelo",
         })
         editada = st.data_editor(
@@ -424,8 +468,8 @@ def tablero():
         ov = tuple(int(OPCIONES[r]) for r in editada["Resultado"])
         fijados = sum(1 for v in ov if v)
 
-        cur = simular(est, ov, n_sim, st.session_state.seed)
-        base_mismo_n = simular(est, tuple([0] * len(ov)), n_sim, SEED_BASE)
+        cur = simular(est, ov, n_sim, st.session_state.seed, modelo)
+        base_mismo_n = simular(est, tuple([0] * len(ov)), n_sim, SEED_BASE, modelo)
         fav = int(np.argmax(cur["campeon"]))
         top3 = np.argsort(-cur["campeon"])[:3]
         texto = (f"**Favorito: {nombres[fav]}** con {cur['campeon'][fav]:.1%} de probabilidad de ser campeón. "
@@ -450,19 +494,32 @@ def tablero():
                 "Cambio": st.column_config.NumberColumn("Cambio vs. modelo (pp)", format="%+.2f pp"),
             },
         )
-        st.caption("Cambio = diferencia en puntos porcentuales frente al modelo sin escenarios, con el mismo número de "
-                   "simulaciones y la misma semilla. Con \"Nueva simulación\" la semilla cambia y el cambio tiene ruido.")
+        st.caption("Cambio = diferencia en puntos porcentuales frente al mismo modelo sin escenarios, con el mismo "
+                   "número de simulaciones y la misma semilla. Con \"Nueva simulación\" la semilla cambia y el cambio "
+                   "tiene ruido.")
+
+        with st.expander("Probabilidad de campeón según cada modelo"):
+            sin_esc = tuple([0] * len(ov))
+            comp = pd.DataFrame({"Equipo": nombres})
+            for etiqueta, clave in MODELOS.items():
+                comp[etiqueta.replace(" + Monte Carlo", "")] = simular(est, sin_esc, N_SIM_BASE, SEED_BASE, clave)["campeon"] * 100
+            comp = comp.sort_values("Elo", ascending=False).reset_index(drop=True)
+            st.dataframe(comp, hide_index=True, column_config={
+                c: st.column_config.NumberColumn(f"{c} (%)", format="%.1f%%") for c in comp.columns[1:]})
+            st.caption(f"Sin escenarios, {N_SIM_BASE:,} simulaciones y la misma semilla para los tres modelos. "
+                       "Las diferencias muestran qué tanto depende la predicción de la elección del modelo.")
 
         with st.expander("Cómo funciona el modelo y sus límites"):
             st.markdown("""
 - **Elo por equipo:** se ajusta con las 20 temporadas (5,835 juegos) y se actualiza con los juegos ya jugados de 2026-27.
 - **Probabilidad de cada juego:** una regresión logística convierte la diferencia de Elo (con ventaja de local) en probabilidad de victoria.
-- **Validación de probabilidades:** probamos logística, gradient boosting y recalibración del Elo en pruebas fuera de muestra; ninguna mejora al Elo actual. Detalle en `docs/modelo_probabilidades.md`.
+- **Validación de probabilidades:** probamos logística, gradient boosting y recalibración del Elo en pruebas fuera de muestra; ninguna mejora al Elo actual. Detalle en la página **Metodología**.
 - **Temporada regular:** se simulan los juegos pendientes. Los puntos de 2.ª vuelta se reparten por posición (10, 9, 8 … 3.5).
 - **Playoffs (supuesto a confirmar con el reglamento):** 8 equipos. Cuartos 1-8, 4-5, 2-7 y 3-6; semifinales re-sembradas por porcentaje; final con mejor porcentaje en casa. Series al mejor de 7 con formato 2-3-2.
 - **Validación:** dejando fuera una temporada a la vez, el modelo tiene log-loss 1.703 frente a 1.886 de la tabla por posición.
 - **Límites:** solo usa resultados. No considera lesiones, rotaciones ni refuerzos. Con 20 campeones, las probabilidades son orientativas.
 """)
+            st.page_link(pagina_metodologia, label="Explicación completa de los modelos", icon="📘")
 
     with tab_hist:
         camp = campeones_historicos()
@@ -493,6 +550,7 @@ def tablero():
             })
             st.caption("La fila de ensamble (Elo + logística) se incluye en el cálculo de muestra completa, pero no se "
                        "validó en un bloque de prueba separado. La app no la usa.")
+        st.page_link(pagina_metodologia, label="Cómo funciona cada modelo", icon="📘")
 
     st.divider()
     st.page_link(pagina_aviso, label="Aviso de privacidad y nota del proyecto", icon="🔒")
@@ -530,6 +588,198 @@ clubes ni con sus patrocinadores. Los nombres de los equipos y sus colores se us
 
 
 # ---------------------------------------------------------------- navegación
+# ---------------------------------------------------------------- metodología
+FLUJO = ["Datos<br><small>MLB Stats + 20 temporadas</small>", "Elo<br><small>fuerza de cada equipo</small>",
+         "Probabilidad<br><small>de cada juego</small>", "Monte Carlo<br><small>miles de temporadas</small>",
+         "Resultado<br><small>% playoffs, final y título</small>"]
+
+METODOS = [
+    ("1 · Sistema Elo: la fuerza de cada equipo", True, """
+Cada equipo tiene un número, su **rating**, que resume qué tan fuerte es. Antes de cada juego, la diferencia de
+ratings da una **expectativa de victoria**: con ratings iguales es 50 %, y con 100 puntos de ventaja es cerca de 64 %.
+
+Después del juego, el ganador le quita puntos al perdedor. La cantidad depende de la **sorpresa**:
+
+> cambio = K × (resultado real − expectativa)
+
+- Si el favorito gana, sube poco, porque era lo esperado.
+- Si el favorito pierde, baja mucho, porque el resultado dice algo nuevo.
+- Lo que gana uno lo pierde el otro: la suma de la liga se mantiene.
+
+Así el rating se corrige solo, juego a juego, sin que nadie decida a mano quién es mejor.
+""", """
+- **Historia:** todos empiezan en 1500 en 2006-07 y el rating recorre **5,835 juegos** de temporada regular
+  hasta 2025-26. Después se actualiza con cada juego de 2026-27 que publica la API de MLB Stats.
+- **K = 4**, un ajuste pequeño. En béisbol hasta el mejor equipo pierde cerca del 40 % de sus juegos, así que un
+  solo resultado dice poco.
+- **Entre temporadas** cada equipo conserva el **50 %** de su ventaja o desventaja. En la LMP los rosters cambian
+  mucho de un invierno a otro (importados, jugadores de MLB, refuerzos).
+- **Ventaja de local:** unos **35 puntos de Elo**, calculados con el porcentaje histórico de victorias locales
+  (cerca de 55 %).
+- **Solo usa ganar o perder.** No considera por cuántas carreras, ni abridores, ni lesiones.
+- **Salida:** un rating por equipo (columna *Elo* de la tabla). Es la base de todas las probabilidades de la app.
+"""),
+    ("2 · Simulación de Monte Carlo: jugar la temporada miles de veces", False, """
+Calcular a mano la probabilidad de ser campeón es casi imposible: hay decenas de juegos pendientes, puntos por
+vuelta, siembra y series de playoffs. La alternativa es **simularlo**.
+
+En cada juego simulado se saca un número al azar entre 0 y 1. Si es menor que la probabilidad del local, gana el
+local. Se juega así **toda la temporada restante y los playoffs**, se anota quién fue campeón, y se repite miles
+de veces.
+
+La probabilidad de un evento es simplemente **la proporción de simulaciones en que ocurrió**. Si un equipo fue
+campeón en 3,000 de 20,000 temporadas simuladas, su probabilidad es 15 %. Con más simulaciones hay menos ruido:
+con 20,000, una probabilidad de 10 % tiene un margen de unos ±0.4 puntos porcentuales.
+""", """
+Cada simulación sigue los pasos de la temporada real:
+
+1. **Juegos pendientes:** se juegan con la probabilidad del modelo elegido, salvo los que fijes como escenario.
+2. **2.ª vuelta:** se reparten puntos por posición (10, 9, 8, 7, 6, 5.5, 5, 4.5, 4 y 3.5) y se suman a los puntos
+   oficiales de la 1.ª vuelta.
+3. **Clasificación:** los 8 equipos con más puntos van a playoffs. Los empates se rompen por porcentaje total.
+4. **Playoffs (supuesto pendiente de confirmar con el reglamento):** cuartos 1-8, 4-5, 2-7 y 3-6; semifinales
+   re-sembradas por porcentaje; series al mejor de 7 con formato 2-3-2 y localía para el mejor sembrado.
+
+- **Salida:** % de clasificar, de llegar a la final y de ser campeón.
+- **Simulaciones:** 20,000 por defecto (10,000 a 100,000 a elegir), con semilla fija para que el resultado se pueda
+  repetir. *Nueva simulación* cambia la semilla.
+- **Escenarios:** al fijar un juego se reutilizan los mismos números al azar en el resto, así que la columna *Cambio*
+  mide solo el efecto de tu escenario.
+- **Validación:** dejando fuera una temporada a la vez, Elo + Monte Carlo tiene log-loss **1.703** al predecir al
+  campeón, frente a **1.886** de una regla basada solo en la posición en la tabla.
+"""),
+    ("3 · Regresión logística: sumar evidencias y convertirlas en probabilidad", False, """
+La regresión logística combina varias variables en una **suma ponderada** y la pasa por una curva en forma de S
+(la *sigmoide*), que convierte cualquier número en una probabilidad entre 0 y 1.
+
+Los pesos se aprenden de juegos pasados: el modelo busca los que hacen más probables los resultados que de verdad
+ocurrieron. Es un modelo sencillo y fácil de interpretar, y suele dar probabilidades **bien calibradas**: cuando dice
+60 %, el evento ocurre cerca del 60 % de las veces.
+
+Para evitar el **sobreajuste** (*overfitting*: aprender el ruido de los datos pasados, que no se repite en el futuro)
+se usa **regularización**, que encoge los pesos hacia cero.
+""", """
+**Variables** (calculadas solo con juegos anteriores a cada partido, para no usar información del futuro):
+
+| Variable | Qué mide |
+|---|---|
+| Probabilidad Elo | Fuerza acumulada de ambos equipos, con ventaja de local |
+| Dif. de carreras en 10 y en 20 juegos | Forma reciente: carreras anotadas menos recibidas por juego |
+| Dif. de % de victorias en 20 juegos | Forma reciente en resultados |
+| Dif. de días de descanso | Cansancio relativo (tope de 14 días) |
+
+- **Configuración:** variables estandarizadas y regularización fuerte (C = 0.01), elegida en el bloque de validación
+  2009-10 a 2016-17. Para la app se entrena con toda la historia.
+- **En la app:** es un **modelo de comparación** del selector. La forma reciente se congela al día de hoy y el
+  descanso sale del calendario real.
+- **Resultado en prueba** (2017-18 a 2025-26): log-loss **0.6859** frente a **0.6851** del Elo. **No lo supera.**
+  Casi toda su información ya estaba en el Elo.
+"""),
+    ("4 · Gradient boosting: muchos árboles pequeños que se corrigen entre sí", False, """
+Un **árbol de decisión** hace preguntas en cadena, por ejemplo: ¿la diferencia de Elo es mayor a 30? ¿descansó más el
+local? El *gradient boosting* entrena **muchos árboles pequeños en secuencia**, y cada nuevo árbol se concentra en
+los errores que dejaron los anteriores. La suma de todos da la probabilidad.
+
+Su ventaja es que capta **relaciones no lineales** e **interacciones**: por ejemplo, que el descanso importe solo
+cuando los equipos son parejos. Su riesgo es el sobreajuste con muestras pequeñas. Se controla con árboles poco
+profundos, pocas iteraciones, una tasa de aprendizaje baja y un mínimo de juegos por hoja.
+""", """
+- **Variables:** las mismas cinco de la regresión logística.
+- **Configuración:** árboles de profundidad 2, 50 iteraciones, tasa de aprendizaje de 0.03 y al menos 50 juegos por
+  hoja. Es una configuración deliberadamente conservadora, elegida en el bloque de validación.
+- **En la app:** también es un **modelo de comparación** del selector, con la misma forma congelada al día de hoy.
+- **Resultado en prueba:** log-loss **0.6869**, el más alto de los cuatro. Con resultados de béisbol hay poca señal no
+  lineal que aprovechar: un juego individual se acierta cerca del 55 % de las veces.
+"""),
+    ("5 · Elo + recalibración logística: de rating a probabilidad confiable", False, """
+La fórmula clásica del Elo convierte la diferencia de ratings en probabilidad con una escala fija. Esa escala no
+siempre coincide con la realidad: puede decir 64 % donde en la práctica ocurre 58 %.
+
+La **recalibración** (también llamada *Platt scaling*) ajusta una regresión logística con una sola variable, la
+diferencia de Elo, sobre los resultados reales:
+
+> P(gana local) = sigmoide(a + b × diferencia de Elo)
+
+- **a** captura la ventaja de local.
+- **b** ajusta cuánto vale cada punto de Elo.
+
+El objetivo es la **calibración**: que un 60 % predicho se cumpla cerca del 60 % de las veces.
+""", """
+**Así es como el modelo principal de la app convierte el Elo en probabilidad.** No es un modelo aparte: es la última
+pieza del *Elo + Monte Carlo*.
+
+- **Ajuste:** con todos los juegos decididos de 2006-07 a 2025-26. Resultado: **a ≈ 0.201** y **b ≈ 0.0063** por
+  punto de Elo.
+- **Ejemplos:** con ratings iguales, el local gana **55.0 %**. Con 50 puntos a favor del local, **62.6 %**. Con 50 en
+  contra, **47.2 %**.
+- **Prueba fuera de muestra:** ajustando *a* y *b* solo con temporadas anteriores, el log-loss cambia en **+0.0002**
+  frente al Elo clásico (IC 95 %: −0.0001 a +0.0006). Es decir, **el Elo ya estaba bien calibrado**. La logística se
+  mantiene porque da el mismo resultado y conecta el Elo con la simulación de forma directa.
+- Por eso no aparece como opción separada en el selector: ya está dentro del modelo principal.
+"""),
+]
+
+GLOSARIO = """
+- **Log-loss:** mide qué tan buenas son las probabilidades. Castiga mucho estar muy seguro y equivocarse. Menor es mejor.
+- **Calibración:** que las probabilidades signifiquen lo que dicen. De todos los juegos con 60 %, debería ganar el favorito cerca del 60 %.
+- **Sobreajuste (*overfitting*):** cuando un modelo memoriza el ruido de los datos pasados y falla con datos nuevos.
+- **Validación walk-forward:** cada temporada se predice con un modelo entrenado solo con temporadas anteriores, como pasaría en la vida real.
+- **Bloque de validación y de prueba:** los parámetros se eligen con 2009-10 a 2016-17; la prueba (2017-18 a 2025-26, 2,855 juegos) se evalúa una sola vez.
+- **IC 95 %:** rango donde probablemente está la diferencia real entre modelos. Si incluye el cero, no hay diferencia significativa.
+- **pp (puntos porcentuales):** diferencia directa entre porcentajes. De 15 % a 17 % son +2 pp.
+"""
+
+
+def metodologia():
+    st.markdown(CSS, unsafe_allow_html=True)
+    st.markdown("""<style>
+.flujo {display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; margin:0.4rem 0 1.2rem 0;}
+.flujo .paso {flex:1 1 96px; background:#0E2140; border:1px solid #1E3A66; border-radius:10px; padding:10px 12px;
+  font-weight:600; color:#E8EEF7;}
+.flujo .paso small {font-weight:400; color:#9FB3CF;}
+.flujo .flecha {align-self:center; color:#4FC3F7; font-size:1.2rem;}
+@media (max-width: 1100px) {.flujo .flecha {display:none;}}
+</style>""", unsafe_allow_html=True)
+    st.markdown('<h1 class="titulo-app">Metodología</h1>', unsafe_allow_html=True)
+    st.markdown(
+        "Esta app responde una pregunta: **¿qué probabilidad tiene cada equipo de clasificar, llegar a la final y ser "
+        "campeón?** Para eso combina dos piezas: un **modelo** que estima la probabilidad de cada juego y una "
+        "**simulación** que juega el resto de la temporada miles de veces.")
+    pasos = '<span class="flecha">→</span>'.join(f'<div class="paso">{p}</div>' for p in FLUJO)
+    st.markdown(f'<div class="flujo">{pasos}</div>', unsafe_allow_html=True)
+
+    for titulo, abierto, general, proyecto in METODOS:
+        with st.expander(titulo, expanded=abierto):
+            izq, der = st.columns(2, gap="large")
+            izq.markdown("##### Cómo funciona en general")
+            izq.markdown(general)
+            der.markdown("##### Cómo funciona en este proyecto")
+            der.markdown(proyecto)
+
+    st.subheader("En resumen")
+    st.dataframe(pd.DataFrame({
+        "Modelo": ["Elo + recalibración logística", "Regresión logística", "Gradient boosting"],
+        "Papel en la app": ["Modelo principal (con Monte Carlo)", "Comparación en el selector",
+                            "Comparación en el selector"],
+        "Log-loss en prueba": [0.6851, 0.6859, 0.6869],
+        "¿Supera al Elo?": ["Es la referencia", "No", "No"],
+    }), hide_index=True, column_config={"Log-loss en prueba": st.column_config.NumberColumn(format="%.4f")})
+    st.caption("Prueba: temporadas 2017-18 a 2025-26 (2,855 juegos decididos). La fila del Elo usa su fórmula clásica; "
+               "la recalibración logística obtiene 0.6854, una diferencia no significativa.")
+
+    st.subheader("Glosario")
+    st.markdown(GLOSARIO)
+
+    st.subheader("Límites")
+    st.markdown(
+        "- Los modelos solo usan resultados y carreras. No consideran abridores, lesiones, alineaciones ni refuerzos.\n"
+        "- El formato de playoffs simulado es un supuesto pendiente de confirmar con el reglamento de la LMP.\n"
+        "- Con 20 temporadas hay solo 20 campeones: las probabilidades son una estimación, no una certeza.")
+    st.divider()
+    st.page_link(pagina_tablero, label="Volver a la predicción", icon="⚾")
+
+
 pagina_tablero = st.Page(tablero, title="Predicción LMP", icon="⚾", default=True)
+pagina_metodologia = st.Page(metodologia, title="Metodología", icon="📘", url_path="metodologia")
 pagina_aviso = st.Page(aviso, title="Aviso de privacidad", icon="🔒")
-st.navigation([pagina_tablero, pagina_aviso]).run()
+st.navigation([pagina_tablero, pagina_metodologia, pagina_aviso]).run()

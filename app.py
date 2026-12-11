@@ -260,13 +260,16 @@ COLORES = {
 }
 CSS = """
 <style>
-[data-testid="stMetric"] {background:#0E2140; border:1px solid #1E3A64; border-radius:12px; padding:14px 16px;}
-[data-testid="stMetricValue"] {font-variant-numeric: tabular-nums; font-size: 1.5rem; line-height: 1.25;}
-[data-testid="stMetricValue"] *, [data-testid="stMetricValue"] p {white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.25;}
+[data-testid="stMetric"] {background:#0E2140; border:1px solid #1E3A64; border-radius:12px; padding:12px 12px;}
+[data-testid="stMetricValue"] {font-variant-numeric: tabular-nums; font-size: clamp(1.1rem, 1.7vw, 1.5rem) !important; line-height: 1.25;}
+[data-testid="stMetricValue"] *, [data-testid="stMetricValue"] p {white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.25; font-size: inherit !important; word-break: normal !important; overflow-wrap: normal !important; hyphens: none;}
 [data-testid="stMetricLabel"] p {color:#9FB3CF; font-size:0.85rem;}
-[data-testid="stMetricLabel"] *, [data-testid="stMetricDelta"] * {white-space: normal !important; overflow: visible !important; text-overflow: clip !important;}
+[data-testid="stMetricLabel"] *, [data-testid="stMetricDelta"] * {white-space: normal !important; overflow: visible !important; text-overflow: clip !important; word-break: normal !important; overflow-wrap: normal !important; hyphens: none;}
+[data-testid="stMetricDelta"] {font-size: 0.8rem !important; line-height: 1.3; background: transparent !important; padding: 0 !important; color: #9FB3CF !important;}
+[data-testid="stMetricDelta"] * {color: #9FB3CF !important;}
 h1.titulo-app {font-size: clamp(1.6rem, 4.2vw, 2.6rem) !important; line-height: 1.15 !important; font-weight: 700; margin: 0.2rem 0 0.6rem 0 !important; padding: 0 !important;}
 .nw {white-space: nowrap;}
+@media (max-width: 640px) {[data-testid="stMetricValue"] {font-size: 1.45rem !important;}}
 .badge {display:inline-block; margin:2px 6px 8px 0; padding:3px 10px; border-radius:999px;
         background:#13294B; color:#C9D6E8; font-size:0.8rem; border:1px solid #1E3A64;}
 </style>

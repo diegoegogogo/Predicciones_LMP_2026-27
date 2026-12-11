@@ -343,6 +343,7 @@ with tab_pred:
         st.markdown("""
 - **Elo por equipo:** se ajusta con las 20 temporadas (5,835 juegos) y se actualiza con los juegos ya jugados de 2026-27.
 - **Probabilidad de cada juego:** una regresión logística convierte la diferencia de Elo (con ventaja de local) en probabilidad de victoria.
+- **Validación de probabilidades:** probamos logística, gradient boosting y recalibración del Elo en pruebas fuera de muestra; ninguna mejora al Elo actual. Detalle en `docs/modelo_probabilidades.md`.
 - **Temporada regular:** se simulan los juegos pendientes. Los puntos de 2.ª vuelta se reparten por posición (10, 9, 8 … 3.5).
 - **Playoffs (supuesto a confirmar con el reglamento):** 8 equipos. Cuartos 1-8, 4-5, 2-7 y 3-6; semifinales re-sembradas por porcentaje; final con mejor porcentaje en casa. Series al mejor de 7 con formato 2-3-2.
 - **Validación:** dejando fuera una temporada a la vez, el modelo tiene log-loss 1.703 frente a 1.886 de la tabla por posición.

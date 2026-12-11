@@ -263,7 +263,7 @@ CSS = """
 <style>
 [data-testid="stMetric"] {background:#0E2140; border:1px solid #1E3A64; border-radius:12px; padding:14px 16px;}
 [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums; font-size: 1.5rem; line-height: 1.25;}
-[data-testid="stMetricValue"] div {white-space: normal !important; overflow: visible !important; text-overflow: clip !important;}
+[data-testid="stMetricValue"] *, [data-testid="stMetricValue"] p {white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.25;}
 [data-testid="stMetricLabel"] p {color:#9FB3CF; font-size:0.85rem;}
 .badge {display:inline-block; margin:2px 6px 8px 0; padding:3px 10px; border-radius:999px;
         background:#13294B; color:#C9D6E8; font-size:0.8rem; border:1px solid #1E3A64;}

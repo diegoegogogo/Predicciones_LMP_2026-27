@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import predecir_2026_27 as m  # noqa: E402  (lógica Elo y reglas de la temporada)
 import modelos_alternativos as alt  # noqa: E402  (regresión logística y gradient boosting)
+import reglas_lmp  # noqa: E402  (desempates oficiales de la LMP)
 
 RAW = ROOT / "data" / "raw_mlb_api"
 STANDINGS_CSV = ROOT / "data" / "standings_lmp.csv"
@@ -114,11 +115,16 @@ def construir_estado(datos):
     ]
     equipos = [dict(nombre=eq, ganados=gen[eq]["g"], perdidos=gen[eq]["p"], rs=gen[eq]["rs"], ra=gen[eq]["ra"],
                     pts1=pts1[eq], w2=w2[eq], l2=l2[eq], elo=float(ratings[eq])) for eq in teams]
+    # enfrentamientos directos para el desempate oficial: toda la temporada y solo la 2.ª vuelta
+    h2h_temp, h2h_2v = reglas_lmp.h2h_jugados([(j["local"], j["visitante"], j["y"]) for j in jugados],
+                                              {t: i for i, t in enumerate(teams)},
+                                              {t: w2[t] + l2[t] for t in teams})
     return {
         "actualizado": max(v[0] for v in played.values()),
         "n_jugados": len(played), "n_pendientes": len(pendientes),
         "coef": float(coef), "intercept": float(intercept), "escala": list(m.ESCALA_PUNTOS_10),
         "H": float(H), "equipos": equipos, "pendientes": pendientes, "jugados": jugados,
+        "h2h_temp": h2h_temp, "h2h_2v": h2h_2v,
     }
 
 
@@ -185,6 +191,8 @@ def simular(est, ov, n_sim, seed, modelo="elo"):
         return np.broadcast_to(np.array([e[col] for e in eq], float), (n_sim, n)).copy()
 
     wt, lt, w2, l2 = base("ganados"), base("perdidos"), base("w2"), base("l2")
+    h_temp = np.broadcast_to(est["h2h_temp"], (n_sim, n, n)).copy()  # victorias de i sobre j
+    h_2v = np.broadcast_to(est["h2h_2v"], (n_sim, n, n)).copy()
     for k in range(len(gh)):
         h, a = gh[k], ga[k]
         u = rng.random(n_sim)  # se consume siempre, para que fijar un juego no mueva al resto
@@ -192,6 +200,8 @@ def simular(est, ov, n_sim, seed, modelo="elo"):
         x = hw.astype(float)
         wt[:, h] += x; lt[:, a] += x; w2[:, h] += x; l2[:, a] += x
         wt[:, a] += 1 - x; lt[:, h] += 1 - x; w2[:, a] += 1 - x; l2[:, h] += 1 - x
+        h_temp[:, h, a] += hw; h_temp[:, a, h] += ~hw
+        h_2v[:, h, a] += hw; h_2v[:, a, h] += ~hw
 
     pct2 = w2 / (w2 + l2)
     pct_tot = wt / (wt + lt)
@@ -199,19 +209,21 @@ def simular(est, ov, n_sim, seed, modelo="elo"):
     esc = np.array(est["escala"], float)
     rows = np.arange(n_sim)[:, None]
 
-    key2 = pct2 * 1000 + pct_tot + rng.uniform(0, 1e-6, (n_sim, n))
-    order2 = np.argsort(-key2, axis=1)
+    # desempate oficial: % G/P entre empatados -> dominio -> Run-Average (carreras reales) -> sorteo
+    ra = reglas_lmp.run_average([e["rs"] for e in eq], [e["ra"] for e in eq])
+    order2 = reglas_lmp.ordenar(pct2, h_2v, ra, sorteo=rng.random((n_sim, n)))  # posiciones de la 2.ª vuelta
     pts2 = np.empty((n_sim, n))
     pts2[rows, order2] = esc[None, :]
 
-    seed_score = (pts1[None, :] + pts2) * 1000 + pct_tot + rng.uniform(0, 1e-6, (n_sim, n))
-    seeds = np.argsort(-seed_score, axis=1)
+    # Standing General de puntos: siembra del Primer Play-off (1-8, 4-5, 2-7, 3-6)
+    seeds = reglas_lmp.ordenar(pts1[None, :] + pts2, h_temp, ra, sorteo=rng.random((n_sim, n)))
     playoffs = np.zeros(n)
     for col in range(8):
         vals, cnts = np.unique(seeds[:, col], return_counts=True)
         playoffs[vals] += cnts
 
-    gen_order = np.argsort(-(pct_tot + rng.uniform(0, 1e-6, (n_sim, n))), axis=1)
+    # Standing General de G/P: re-siembra de semifinales y localía de la final
+    gen_order = reglas_lmp.ordenar(pct_tot, h_temp, ra, sorteo=rng.random((n_sim, n)))
     gen_rank = np.empty((n_sim, n), dtype=int)
     gen_rank[rows, gen_order] = np.arange(n)[None, :]
 
@@ -260,12 +272,13 @@ def tabla_posiciones(est):
     df["pj"] = df.ganados + df.perdidos
     df["pct"] = df.ganados / df.pj
     df["pct2"] = df.w2 / (df.w2 + df.l2)
-    orden = df.sort_values(["pct2", "pct"], ascending=False).index
-    df["pts2"] = pd.Series(est["escala"], index=orden, dtype=float).reindex(df.index)
+    ra = reglas_lmp.run_average(df.rs, df.ra)
+    orden = reglas_lmp.ordenar(df.pct2.to_numpy(), est["h2h_2v"], ra)[0]  # desempate oficial, sin sorteo
+    df["pts2"] = pd.Series(est["escala"], index=df.index[orden], dtype=float).reindex(df.index)
     df["pts_tot"] = df.pts1 + df.pts2
     pend = pd.Series([h for h, _, _ in est["pendientes"]] + [a for _, a, _ in est["pendientes"]]).value_counts()
     df["pend"] = df.nombre.map(pend).fillna(0).astype(int)
-    df = df.sort_values(["pts_tot", "pct"], ascending=False).reset_index(drop=True)
+    df = df.iloc[reglas_lmp.ordenar(df.pts_tot.to_numpy(), est["h2h_temp"], ra)[0]].reset_index(drop=True)
     df.insert(0, "Pos", range(1, len(df) + 1))
     return pd.DataFrame({
         "Pos": df.Pos, "Equipo": df.nombre, "PJ": df.pj, "G": df.ganados, "P": df.perdidos,
@@ -679,8 +692,9 @@ def tablero():
 - **Elo por equipo:** se ajusta con las 20 temporadas (5,835 juegos) y se actualiza con los juegos ya jugados de 2026-27.
 - **Probabilidad de cada juego:** una regresión logística convierte la diferencia de Elo (con ventaja de local) en probabilidad de victoria.
 - **Validación de probabilidades:** probamos logística, gradient boosting y recalibración del Elo en pruebas fuera de muestra; ninguna mejora al Elo actual. Detalle en la página **Metodología**.
-- **Temporada regular:** se simulan los juegos pendientes. Los puntos de 2.ª vuelta se reparten por posición (10, 9, 8 … 3.5).
-- **Playoffs (supuesto a confirmar con el reglamento):** 8 equipos. Cuartos 1-8, 4-5, 2-7 y 3-6; semifinales re-sembradas por porcentaje; final con mejor porcentaje en casa. Series al mejor de 7 con formato 2-3-2.
+- **Temporada regular:** se simulan los juegos pendientes. Los puntos de 2.ª vuelta se reparten por posición (10, 9, 8, 7, 6, 5.5, 5, 4.5, 4 y 3.5) y se suman a los de la 1.ª vuelta.
+- **Desempates (reglas oficiales, en orden y sin regresar a criterios previos):** 1.º % G/P en los juegos entre los empatados; 2.º dominio entre los clubes empatados (con 3 o más, solo si uno domina a todos, nunca si el dominio es alterno); 3.º Run-Average general, (carreras anotadas × 100) / carreras recibidas; 4.º sorteo. En una vuelta cuentan los juegos de esa vuelta; en el Standing General, los de toda la temporada. El Run-Average usa las carreras reales a la fecha, porque los juegos simulados no tienen marcador.
+- **Playoffs:** clasifican los 8 primeros del Standing General de puntos (9.º y 10.º eliminados). Primer Play-off 1-8, 2-7, 3-6 y 4-5. En semifinales se cancelan los puntos y se re-siembra por el Standing General de ganados y perdidos (1-4 y 2-3); la final abre en casa del mejor en ese standing. Todas las series son a ganar 4 de 7, formato 2-3-2, iniciando en casa del mejor ubicado.
 - **Validación:** dejando fuera una temporada a la vez, el modelo tiene log-loss 1.703 frente a 1.886 de la tabla por posición.
 - **Límites:** solo usa resultados. No considera lesiones, rotaciones ni refuerzos. Con 20 campeones, las probabilidades son orientativas.
 """)
@@ -807,9 +821,15 @@ Cada simulación sigue los pasos de la temporada real:
 1. **Juegos pendientes:** se juegan con la probabilidad del modelo elegido, salvo los que fijes como escenario.
 2. **2.ª vuelta:** se reparten puntos por posición (10, 9, 8, 7, 6, 5.5, 5, 4.5, 4 y 3.5) y se suman a los puntos
    oficiales de la 1.ª vuelta.
-3. **Clasificación:** los 8 equipos con más puntos van a playoffs. Los empates se rompen por porcentaje total.
-4. **Playoffs (supuesto pendiente de confirmar con el reglamento):** cuartos 1-8, 4-5, 2-7 y 3-6; semifinales
-   re-sembradas por porcentaje; series al mejor de 7 con formato 2-3-2 y localía para el mejor sembrado.
+3. **Desempates oficiales**, en orden y sin regresar a criterios previos: 1.º % de ganados y perdidos en los
+   juegos entre los empatados; 2.º dominio entre los clubes empatados (con 2, quien ganó más juegos al rival; con
+   3 o más, solo si un club domina a todos los demás); 3.º Run-Average general, (carreras anotadas × 100) /
+   carreras recibidas; 4.º sorteo. En una vuelta cuentan los juegos de esa vuelta; en el Standing General, los de
+   toda la temporada. Los juegos simulados no tienen marcador, así que el Run-Average usa las carreras reales.
+4. **Clasificación:** los 8 primeros del Standing General de puntos van a playoffs; 9.º y 10.º quedan eliminados.
+5. **Playoffs:** Primer Play-off 1-8, 2-7, 3-6 y 4-5. En semifinales se cancelan los puntos y se re-siembra por el
+   Standing General de ganados y perdidos (1-4 y 2-3); la final abre en casa del mejor en ese standing. Series a
+   ganar 4 de 7 con formato 2-3-2, iniciando en casa del mejor ubicado.
 
 - **Salida:** % de clasificar, de llegar a la final y de ser campeón.
 - **Simulaciones:** 20,000 por defecto (10,000 a 100,000 a elegir), con semilla fija para que el resultado se pueda

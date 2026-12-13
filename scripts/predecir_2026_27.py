@@ -21,6 +21,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from reglas_lmp import h2h_jugados, ordenar, run_average
+
 ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "data" / "raw_mlb_api"
 JUEGOS_CSV = ROOT / "data" / "juegos_lmp.csv"
@@ -193,7 +195,8 @@ def main():
                 sched[pk] = (dt["date"], g.get("gameDate", ""), g.get("gameNumber", 1), g)
     sched = {k: v for k, v in sched.items() if k not in played}
 
-    # Actualizar Elo con juegos disputados de 2026-27
+    # Actualizar Elo con juegos disputados de 2026-27 (y guardar resultados para los enfrentamientos directos)
+    juegos_jugados = []
     for pk, (d_str, gd, gnum, g) in sorted(played.items(), key=lambda kv: (kv[1][0], kv[1][1], kv[1][2], kv[0])):
         h, a = g["teams"]["home"], g["teams"]["away"]
         ht, at = norm_team(h["team"]["name"]), norm_team(a["team"]["name"])
@@ -205,6 +208,7 @@ def main():
             sh = 0.0
         else:
             sh = 0.5
+        juegos_jugados.append((ht, at, sh))
         delta = K_OPT * (sh - eh)
         ratings[ht] = rh + delta
         ratings[at] = ra - delta
@@ -236,9 +240,18 @@ def main():
     d_mat = elo_arr[:, None] - elo_arr[None, :]
     p_home_mat = 1.0 / (1.0 + np.exp(-(intercept + coef * d_mat)))
 
+    # Enfrentamientos directos (victorias de i sobre j): temporada completa y 2da vuelta
+    h_temp_base, h_2v_base = h2h_jugados(juegos_jugados, t2i, {t: w2_cur[t] + l2_cur[t] for t in teams})
+    h_temp_sim = np.broadcast_to(h_temp_base, (n_sim, 10, 10)).copy()
+    h_2v_sim = np.broadcast_to(h_2v_base, (n_sim, 10, 10)).copy()
+
     for hi, ai in rem_games:
         p_h = p_home_mat[hi, ai]
         h_win = rng.random(n_sim) < p_h
+        h_temp_sim[:, hi, ai] += h_win
+        h_temp_sim[:, ai, hi] += ~h_win
+        h_2v_sim[:, hi, ai] += h_win
+        h_2v_sim[:, ai, hi] += ~h_win
         w2_sim[:, hi] += h_win
         l2_sim[:, ai] += h_win
         w2_sim[:, ai] += ~h_win
@@ -250,10 +263,12 @@ def main():
 
     pct2_sim = w2_sim / (w2_sim + l2_sim)
     pct_tot_sim = wt_sim / (wt_sim + lt_sim)
+    # Run-Average general con las carreras reales a la fecha (los juegos simulados no generan carreras)
+    ra_base = run_average([gen_info[t]["rs_act"] for t in teams], [gen_info[t]["ra_act"] for t in teams])
 
-    # Asignar puntos de 2da vuelta en cada simulacion (desempate ligero por pct_tot y ruido minimo)
-    key2 = pct2_sim * 1000.0 + pct_tot_sim + rng.uniform(0, 1e-6, size=(n_sim, 10))
-    order2 = np.argsort(-key2, axis=1)  # indices ordenados de 1ro a 10mo
+    # Puntos de 2da vuelta por posición en la vuelta. Desempate oficial: % G/P entre empatados ->
+    # dominio -> Run-Average -> sorteo, con los enfrentamientos directos de la 2da vuelta
+    order2 = ordenar(pct2_sim, h_2v_sim, ra_base, sorteo=rng.random((n_sim, 10)))  # 1ro a 10mo
     pts2_sim = np.empty((n_sim, 10), dtype=float)
     scale_arr = np.array(ESCALA_PUNTOS_10)
     rows_idx = np.arange(n_sim)[:, None]
@@ -262,9 +277,8 @@ def main():
     pts1_arr = np.array([pts_1v[t] for t in teams])
     pts_tot_sim = pts1_arr[None, :] + pts2_sim
 
-    # Siembra de playoffs (por puntos totales, desempate pct general)
-    seed_score = pts_tot_sim * 1000.0 + pct_tot_sim + rng.uniform(0, 1e-6, size=(n_sim, 10))
-    seeds = np.argsort(-seed_score, axis=1)  # (n_sim, 10), primeros 8 califican
+    # Standing General de puntos (siembra del Primer Play-off), con los enfrentamientos de toda la temporada
+    seeds = ordenar(pts_tot_sim, h_temp_sim, ra_base, sorteo=rng.random((n_sim, 10)))  # primeros 8 califican
 
     playoff_counts = np.zeros(10, dtype=float)
     for col in range(8):
@@ -272,8 +286,8 @@ def main():
         for v, c in zip(vals, cnts):
             playoff_counts[v] += c
 
-    # Orden general para re-siembra en semis y localia en final (por pct general)
-    gen_order = np.argsort(-(pct_tot_sim + rng.uniform(0, 1e-6, size=(n_sim, 10))), axis=1)
+    # Standing General de G/P: re-siembra de semifinales y localía en la final (mismo desempate oficial)
+    gen_order = ordenar(pct_tot_sim, h_temp_sim, ra_base, sorteo=rng.random((n_sim, 10)))
     gen_rank = np.empty((n_sim, 10), dtype=int)
     gen_rank[rows_idx, gen_order] = np.arange(10)[None, :]
 
@@ -332,7 +346,7 @@ def main():
     res = pd.DataFrame(out_rows).sort_values("p_campeon", ascending=False).reset_index(drop=True)
     res.to_csv(OUT_CSV, index=False, float_format="%.4f")
 
-    print(f"Predicción 2026-27 al 2026-12-03 ({len(played)} jugados, {len(rem_games)} pendientes) | {n_sim:,} simulaciones:")
+    print(f"Predicción 2026-27 al {max(v[0] for v in played.values())} ({len(played)} jugados, {len(rem_games)} pendientes) | {n_sim:,} simulaciones:")
     print(res.to_string(index=False, formatters={
         "pct_actual": "{:.3f}".format,
         "dif_carreras": "{:+d}".format,

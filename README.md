@@ -39,7 +39,7 @@ Comparación fuera de muestra (temporadas 2017-18 a 2025-26, log-loss menor es m
 
 1. **Rating Elo por equipo.** Se calcula juego a juego con los 5,835 partidos de temporada regular de 2006-07 a 2025-26 (K = 4, ventaja de local y conservación del 50 % del rating entre temporadas). Solo usa victorias y derrotas.
 2. **Probabilidad de cada juego.** Una regresión logística convierte la diferencia de Elo en probabilidad de victoria del equipo local.
-3. **Simulación Monte Carlo.** Se simulan los juegos pendientes, se asignan los puntos de la 2.ª vuelta por posición (10, 9, 8 … 3.5), se arma la siembra y se juegan los playoffs a 7 juegos con formato 2-3-2.
+3. **Simulación Monte Carlo.** Se simulan los juegos pendientes, se asignan los puntos de la 2.ª vuelta por posición (10, 9, 8 … 3.5), se aplican los desempates oficiales (% G/P entre empatados, dominio, Run-Average y sorteo), se arma la siembra y se juegan los playoffs a 7 juegos con formato 2-3-2.
 4. **Validación sin fuga de información.** Cada modelo se evalúa en una temporada usando solo datos de temporadas anteriores (*walk-forward*). Los hiperparámetros se eligen con un bloque de validación (2009-10 a 2016-17) y el bloque de prueba se evalúa una sola vez.
 
 En la app, la regresión logística y el gradient boosting usan el Elo más la forma reciente (carreras y victorias de los últimos 10 y 20 juegos) y los días de descanso. La forma se congela al día de corte para los juegos simulados.
@@ -82,7 +82,7 @@ La app consulta la API de MLB Stats al iniciar. Si no hay conexión, usa la copi
 ## Limitaciones
 
 - El modelo solo usa resultados de juegos. No considera abridores, lesiones, alineaciones ni refuerzos de playoffs.
-- El formato de playoffs simulado (8 equipos; cuartos 1-8, 4-5, 2-7 y 3-6; semifinales re-sembradas) es un supuesto pendiente de confirmar con el reglamento oficial.
+- Los juegos simulados no tienen marcador: el Run-Average del 3.er criterio de desempate usa las carreras reales a la fecha.
 - Con 20 temporadas, la muestra de campeones es pequeña: las probabilidades son una estimación, no una certeza.
 
 ## Aviso

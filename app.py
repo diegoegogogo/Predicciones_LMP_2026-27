@@ -6,6 +6,7 @@ Ejecutar en local (desde la raíz del repositorio):
 Los datos de la temporada se consultan en la API oficial de MLB Stats (liga 132).
 Si la API no responde, se usa la copia local en data/raw_mlb_api/.
 """
+import html
 import json
 import sys
 import urllib.request
@@ -282,33 +283,103 @@ def fecha_corta(f):
 
 
 # ---------------------------------------------------------------- estilo
-# Colores por club según la lista del proyecto. Varios son estimados o no confirmados oficialmente.
+# Colores oficiales por club (lista proporcionada por el autor, diciembre de 2026).
 COLORES = {
-    "Águilas de Mexicali": "#D91E2A",
-    "Algodoneros de Guasave": "#1A3668",
-    "Cañeros de Los Mochis": "#1B5E3A",
-    "Charros de Jalisco": "#D61920",
-    "Jaguares de Nayarit": "#142447",
-    "Mayos de Navojoa": "#C81D25",
-    "Naranjeros de Hermosillo": "#E85D1A",
-    "Tomateros de Culiacán": "#641737",
-    "Venados de Mazatlán": "#FF0000",
-    "Yaquis de Obregón": "#003D83",
+    "Águilas de Mexicali": "#EE2424",
+    "Algodoneros de Guasave": "#081C49",
+    "Cañeros de Los Mochis": "#124635",
+    "Charros de Jalisco": "#223F97",
+    "Jaguares de Nayarit": "#16234D",
+    "Mayos de Navojoa": "#DB1F32",
+    "Naranjeros de Hermosillo": "#F15A23",
+    "Tomateros de Culiacán": "#721E48",
+    "Venados de Mazatlán": "#E90729",
+    "Yaquis de Obregón": "#233E7E",
+}
+SIGLAS = {
+    "Águilas de Mexicali": "MEX", "Algodoneros de Guasave": "GUA", "Cañeros de Los Mochis": "MOC",
+    "Charros de Jalisco": "JAL", "Jaguares de Nayarit": "NAY", "Mayos de Navojoa": "NAV",
+    "Naranjeros de Hermosillo": "HER", "Tomateros de Culiacán": "CUL", "Venados de Mazatlán": "MAZ",
+    "Yaquis de Obregón": "OBR",
 }
 CSS = """
 <style>
-[data-testid="stMetric"] {background:#0E2140; border:1px solid #1E3A64; border-radius:12px; padding:12px 12px;}
-[data-testid="stMetricValue"] {font-variant-numeric: tabular-nums; font-size: clamp(1.1rem, 1.7vw, 1.5rem) !important; line-height: 1.25;}
-[data-testid="stMetricValue"] *, [data-testid="stMetricValue"] p {white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.25; font-size: inherit !important; word-break: normal !important; overflow-wrap: normal !important; hyphens: none;}
-[data-testid="stMetricLabel"] p {color:#9FB3CF; font-size:0.85rem;}
-[data-testid="stMetricLabel"] *, [data-testid="stMetricDelta"] * {white-space: normal !important; overflow: visible !important; text-overflow: clip !important; word-break: normal !important; overflow-wrap: normal !important; hyphens: none;}
-[data-testid="stMetricDelta"] {font-size: 0.8rem !important; line-height: 1.3; background: transparent !important; padding: 0 !important; color: #9FB3CF !important;}
-[data-testid="stMetricDelta"] * {color: #9FB3CF !important;}
-h1.titulo-app {font-size: clamp(1.6rem, 4.2vw, 2.6rem) !important; line-height: 1.15 !important; font-weight: 700; margin: 0.2rem 0 0.6rem 0 !important; padding: 0 !important;}
+:root {
+  --navy-900: #071426; --navy-800: #0B1C35; --navy-700: #0E2140; --line: #1E3A64;
+  --text: #E8EEF7; --muted: #9FB3CF; --dim: #7D8DA6; --cyan: #4FC3F7; --red: #E5383B;
+  --cond: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+}
+.num {font-variant-numeric: tabular-nums;}
 .nw {white-space: nowrap;}
-@media (max-width: 640px) {[data-testid="stMetricValue"] {font-size: 1.45rem !important;}}
-.badge {display:inline-block; margin:2px 6px 8px 0; padding:3px 10px; border-radius:999px;
-        background:#13294B; color:#C9D6E8; font-size:0.8rem; border:1px solid #1E3A64;}
+h1.titulo-app {font-family: var(--cond); font-stretch: condensed; text-transform: uppercase; letter-spacing: .02em;
+  font-size: clamp(1.45rem, 2.9vw, 2.15rem) !important; line-height: 1.1 !important; font-weight: 800;
+  margin: 0 !important; padding: 0 !important;}
+
+/* Encabezado */
+.hero {background: radial-gradient(120% 140% at 100% 0%, rgba(229,56,59,.32) 0%, rgba(229,56,59,0) 45%), linear-gradient(115deg, #15305A 0%, #0A1A33 55%, #050E1D 100%);
+  border: 1px solid var(--line); border-left: 4px solid var(--red); border-radius: 14px;
+  padding: 16px 20px; margin: 0 0 12px 0;}
+.hero-meta {display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: .82rem; color: var(--muted);}
+.hero-meta b {color: var(--text); font-weight: 600;}
+.vivo {display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3DDC84; margin-right: 6px;
+  box-shadow: 0 0 0 3px rgba(61,220,132,.18); vertical-align: middle;}
+.vivo.off {background: #F4B740; box-shadow: 0 0 0 3px rgba(244,183,64,.18);}
+
+/* Títulos de sección */
+.sec {font-family: var(--cond); font-stretch: condensed; text-transform: uppercase; letter-spacing: .08em;
+  font-size: .95rem; font-weight: 700; color: var(--muted); margin: 14px 0 6px 0;}
+.sec small {text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--dim); font-size: .8rem; margin-left: 6px;}
+
+/* Siglas de equipo */
+.sigla {display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 22px;
+  padding: 0 5px; border-radius: 5px; font-family: var(--cond); font-stretch: condensed; font-weight: 800;
+  font-size: .82rem; letter-spacing: .06em; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); margin-right: 8px;
+  vertical-align: middle; flex: none;}
+
+/* Partidos próximos */
+.strip {display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px 2px; margin-bottom: 6px;
+  scroll-snap-type: x mandatory;}
+.partido {flex: 1 0 168px; scroll-snap-align: start; background: linear-gradient(160deg, #15305A 0%, #0A1830 55%, #050E1D 100%); border: 1px solid var(--line);
+  border-radius: 12px; padding: 10px 12px;}
+.partido-meta {display: flex; justify-content: space-between; font-size: .7rem; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--dim); margin-bottom: 6px;}
+.lado {display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .9rem; margin: 4px 0; color: var(--muted);}
+.lado .eq {display: flex; align-items: center; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+.lado strong {font-variant-numeric: tabular-nums; font-weight: 600;}
+.lado.fav, .lado.fav strong {color: var(--text); font-weight: 700;}
+.split {display: flex; height: 4px; border-radius: 2px; overflow: hidden; margin-top: 8px; background: var(--line);}
+
+/* KPIs */
+.kpis {display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 14px 0;}
+@media (max-width: 1250px) {.kpis {grid-template-columns: repeat(2, minmax(0, 1fr));}}
+@media (max-width: 640px) {.kpis {grid-template-columns: 1fr;}}
+.kpi {background: linear-gradient(160deg, #15305A 0%, #0A1830 55%, #050E1D 100%); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;}
+.kpi-label {font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 6px;}
+.kpi-val {display: flex; align-items: center; font-family: var(--cond); font-stretch: condensed; font-weight: 700;
+  font-size: 1.6rem; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums;}
+.kpi-sub {font-size: .8rem; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums;}
+
+/* Leyenda de la tabla */
+.leyenda {display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .8rem; color: var(--muted); margin: 2px 0 8px 0;}
+.leyenda i {display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px;}
+
+/* Resumen del favorito */
+.resumen {display: grid; grid-template-columns: minmax(220px, 1.2fr) 2fr; gap: 10px; margin: 6px 0 4px 0;}
+@media (max-width: 1250px) {.resumen {grid-template-columns: 1fr;}}
+.fav-card {background: linear-gradient(135deg, var(--navy-700), var(--navy-800)); border: 1px solid var(--line);
+  border-radius: 12px; padding: 12px 14px;}
+.fav-pct {font-family: var(--cond); font-stretch: condensed; font-size: 2.3rem; font-weight: 800; line-height: 1;
+  color: #FFFFFF; text-shadow: 0 2px 12px rgba(0,0,0,.45); font-variant-numeric: tabular-nums; margin-top: 6px;}
+.top3 {display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px;}
+.top3 .item {background: linear-gradient(160deg, #15305A 0%, #0A1830 55%, #050E1D 100%); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;}
+.top3 .pos {font-size: .7rem; color: var(--dim); text-transform: uppercase; letter-spacing: .06em;}
+.top3 .eqn {display: flex; align-items: center; margin: 4px 0; font-weight: 600; color: var(--text); white-space: nowrap;}
+.top3 .pct {font-variant-numeric: tabular-nums; color: var(--muted); font-size: .9rem;}
+.aviso-esc {background: rgba(244,183,64,.10); border: 1px solid rgba(244,183,64,.45); color: #F6D48A;
+  border-radius: 10px; padding: 8px 12px; font-size: .85rem; margin: 8px 0 2px 0;}
+
+/* Pie */
+.pie {font-size: .78rem; color: var(--dim); margin-top: 6px;}
 </style>
 """
 
@@ -345,6 +416,74 @@ def css_tabla(df):
         elif dentro and dif < 0:
             out.loc[i, "Dif. carreras"] = base + " color: #FF8A80;"
     return out
+
+
+# ---------------------------------------------------------------- componentes visuales
+def _luminancia(hex_color):
+    c = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def _rgb(hex_color):
+    return tuple(int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def fondo_equipos(eq1, eq2=None, fuerza=0.55):
+    """Fondo degradado con el color de uno o dos clubes, fusionados sobre el azul marino.
+
+    Con dos equipos: el primero entra por la esquina superior izquierda y el segundo por la inferior derecha,
+    con una mezcla de ambos al centro. El borde también va degradado de un color al otro.
+    """
+    eq2 = eq2 or eq1
+    c1 = color_visible(COLORES.get(eq1, "#4F6A92"), 0.07)
+    c2 = color_visible(COLORES.get(eq2, "#4F6A92"), 0.07)
+    (r1, g1, b1), (r2, g2, b2) = _rgb(c1), _rgb(c2)
+    mezcla = f"rgba({(r1 + r2) // 2},{(g1 + g2) // 2},{(b1 + b2) // 2},{fuerza * 0.45:.2f})"
+    tinte = (f"linear-gradient(140deg, rgba({r1},{g1},{b1},{fuerza}) 0%, {mezcla} 50%, "
+             f"rgba({r2},{g2},{b2},{fuerza}) 100%) padding-box")
+    sombra = "radial-gradient(90% 80% at 50% 50%, rgba(5,14,29,.45) 0%, rgba(5,14,29,0) 100%) padding-box"
+    base = "linear-gradient(#0A1830, #0A1830) padding-box"
+    borde = f"linear-gradient(140deg, {color_visible(COLORES.get(eq1, '#4F6A92'))}, {color_visible(COLORES.get(eq2, '#4F6A92'))}) border-box"
+    return f"background:{sombra},{tinte},{base},{borde};border:1px solid transparent;"
+
+
+def sigla(nombre):
+    """Monograma tipográfico del equipo (sin logotipos), con el color del club."""
+    bg = COLORES.get(nombre, "#334155")
+    fg = "#FFFFFF" if 1.05 / (_luminancia(bg) + 0.05) >= 3 else "#0B1C35"
+    texto = SIGLAS.get(nombre, nombre[:3].upper())
+    return f'<span class="sigla" style="background:{bg};color:{fg}" title="{html.escape(nombre)}">{texto}</span>'
+
+
+def corto(nombre):
+    """Nombre corto del club (el apodo): 'Águilas de Mexicali' -> 'Águilas'."""
+    return html.escape(nombre.split(" de ")[0])
+
+
+def seccion(titulo, nota=""):
+    nota = f"<small>{nota}</small>" if nota else ""
+    st.markdown(f'<div class="sec">{titulo}{nota}</div>', unsafe_allow_html=True)
+
+
+def tarjeta_kpi(etiqueta, valor, sub, equipo=None):
+    val = (sigla(equipo) + corto(equipo)) if equipo else html.escape(str(valor))
+    estilo = f' style="{fondo_equipos(equipo, fuerza=0.55)}"' if equipo else ""
+    return (f'<div class="kpi"{estilo}><div class="kpi-label">{etiqueta}</div>'
+            f'<div class="kpi-val">{val}</div><div class="kpi-sub">{sub}</div></div>')
+
+
+def tarjeta_partido(local, visitante, fecha, p_local):
+    pl, pv = p_local * 100, 100 - p_local * 100
+
+    def lado(eq, p, fav):
+        return (f'<div class="lado{" fav" if fav else ""}"><span class="eq">{sigla(eq)}{corto(eq)}</span>'
+                f'<strong>{p:.1f}%</strong></div>')
+
+    barra = (f'<div class="split"><span style="width:{pv:.1f}%;background:{color_visible(COLORES.get(visitante, "#8FA3BF"))}"></span>'
+             f'<span style="width:{pl:.1f}%;background:{color_visible(COLORES.get(local, "#8FA3BF"))}"></span></div>')
+    return (f'<div class="partido" style="{fondo_equipos(visitante, local, fuerza=0.72)}"><div class="partido-meta"><span>{fecha_corta(fecha)}</span><span>visita / local</span></div>'
+            + lado(visitante, pv, pv > pl) + lado(local, pl, pl >= pv) + barra + '</div>')
 
 
 COMP = ROOT / "data" / "comparacion"
@@ -393,28 +532,39 @@ def tablero():
     nombres = [e["nombre"] for e in est["equipos"]]
     favorito_base = nombres[int(np.argmax(base["campeon"]))]
 
-    st.markdown('<h1 class="titulo-app">Liga Mexicana del Pacífico · Temporada <span class="nw">2026-27</span></h1>',
-                unsafe_allow_html=True)
-    badges = [f"Datos al {est['actualizado']}", f"Fuente: {datos['_origen']}",
-              "Modelo principal: Elo + Monte Carlo", "Proyecto personal · sin fines de lucro"]
-    st.markdown(" ".join(f'<span class="badge">{b}</span>' for b in badges), unsafe_allow_html=True)
+    # Encabezado
+    en_vivo = "en vivo" in datos["_origen"]
+    st.markdown(
+        '<div class="hero"><h1 class="titulo-app">Liga Mexicana del Pacífico · Temporada <span class="nw">2026-27</span></h1>'
+        '<div class="hero-meta">'
+        f'<span><span class="vivo{"" if en_vivo else " off"}"></span>{html.escape(datos["_origen"])}</span>'
+        f'<span>Datos al <b class="num">{est["actualizado"]}</b></span>'
+        '<span>Motor: <b>Elo + Monte Carlo</b></span></div></div>', unsafe_allow_html=True)
 
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Juegos jugados", f"{est['n_jugados']}", f"{est['n_pendientes']} pendientes por jugar",
-              delta_color="off", delta_arrow="off")
-    k2.metric("Líder por puntos totales (prov.)", tabla.Equipo.iloc[0],
-              f"{int(tabla['Pts total (prov.)'].iloc[0])} pts provisionales", delta_color="off", delta_arrow="off")
-    k3.metric("Mejor ataque (carreras por juego)", tabla.sort_values("Carreras/j", ascending=False).Equipo.iloc[0],
-              f"{tabla['Carreras/j'].max():.2f} por juego", delta_color="off", delta_arrow="off")
-    k4.metric("Favorito al título (modelo)", favorito_base,
-              f"{base['campeon'].max():.1%} de probabilidad de título", delta_color="off", delta_arrow="off")
+    # Próximos partidos
+    if est["pendientes"]:
+        p_elo = prob_local(est)
+        tarjetas = "".join(tarjeta_partido(h, a, f, p_elo[i]) for i, (h, a, f) in enumerate(est["pendientes"][:5]))
+        seccion("Próximos juegos", "probabilidad de victoria según el Elo · arriba la visita, abajo el local")
+        st.markdown(f'<div class="strip">{tarjetas}</div>', unsafe_allow_html=True)
+
+    # KPIs
+    lider = tabla.Equipo.iloc[0]
+    ataque = tabla.sort_values("Carreras/j", ascending=False).iloc[0]
+    st.markdown('<div class="kpis">' + "".join([
+        tarjeta_kpi("Juegos disputados", est["n_jugados"], f'<span class="num">{est["n_pendientes"]}</span> pendientes en calendario'),
+        tarjeta_kpi("Líder provisional", None, f'{html.escape(lider)} · <span class="num">{int(tabla["Pts total (prov.)"].iloc[0])}</span> pts totales', lider),
+        tarjeta_kpi("Mejor ofensiva", None, f'{html.escape(ataque.Equipo)} · <span class="num">{ataque["Carreras/j"]:.2f}</span> carreras por juego', ataque.Equipo),
+        tarjeta_kpi("Favorito al título", None, f'{html.escape(favorito_base)} · <span class="num">{base["campeon"].max():.1%}</span> de probabilidad', favorito_base),
+    ]) + '</div>', unsafe_allow_html=True)
 
     tab_tabla, tab_pred, tab_hist, tab_cmp = st.tabs(["Tabla", "Predicción de campeón", "Histórico", "Comparación de modelos"])
 
     with tab_tabla:
-        st.caption("Orden por puntos totales provisionales (1.ª vuelta oficial + 2.ª vuelta según la posición actual). "
-                   "Los 8 primeros (sombreados) clasifican a playoffs; los que hoy quedarían fuera aparecen atenuados. "
-                   "Haz clic en un encabezado para ordenar.")
+        st.markdown('<div class="leyenda"><span><i style="background:rgba(79,195,247,.35)"></i>Zona de playoffs (1.º a 8.º)</span>'
+                    '<span><i style="background:#2A3A55"></i>Fuera de playoffs hoy</span>'
+                    '<span>Orden: puntos totales provisionales · clic en un encabezado para reordenar</span></div>',
+                    unsafe_allow_html=True)
         vista = tabla.copy()
         vista.insert(1, "●", "●")
         estilo = vista.style.apply(css_tabla, axis=None).format({
@@ -422,6 +572,7 @@ def tablero():
             "Pts 2.ª (prov.)": "{:g}", "Pts 1.ª": "{:g}", "Pts total (prov.)": "{:g}",
             "Dif. carreras": "{:+d}", "Elo": "{:.0f}"})
         st.dataframe(estilo, hide_index=True, height=(len(vista) + 1) * 35 + 3)
+        st.caption("Puntos totales = puntos oficiales de la 1.ª vuelta + puntos de la 2.ª vuelta según la posición actual.")
 
     with tab_pred:
         if "seed" not in st.session_state:
@@ -429,24 +580,26 @@ def tablero():
         if "reset_id" not in st.session_state:
             st.session_state.reset_id = 0
 
-        nombre_modelo = st.selectbox(
-            "Modelo", list(MODELOS),
-            help="El Elo es el modelo principal. Los otros dos se incluyen para comparar: en pruebas fuera de "
-                 "muestra no lo superan (ver la pestaña Comparación de modelos).")
-        modelo = MODELOS[nombre_modelo]
+        with st.container(border=True):
+            nombre_modelo = st.selectbox(
+                "Modelo", list(MODELOS),
+                help="El Elo es el modelo principal. Los otros dos se incluyen para comparar: en pruebas fuera de "
+                     "muestra no lo superan (ver la pestaña Comparación de modelos).")
+            modelo = MODELOS[nombre_modelo]
+            c1, c2, c3 = st.columns([1.2, 1, 1], vertical_alignment="bottom")
+            n_sim = c1.selectbox("Simulaciones", [10000, 20000, 100000], index=1)
+            if c2.button("Nueva simulación", width="stretch", type="primary"):
+                st.session_state.seed = int(np.random.randint(0, 10**9))
+            if c3.button("Quitar escenarios", width="stretch"):
+                st.session_state.reset_id += 1  # reinicia la tabla de juegos
         if modelo != "elo":
             st.info("Modelo de comparación: no supera al Elo en pruebas fuera de muestra. Usa el Elo más la forma "
                     "reciente (carreras y victorias de los últimos 10 y 20 juegos) y los días de descanso. La forma se "
                     "congela al día de hoy para todos los juegos simulados; el descanso sale del calendario.")
-        c1, c2, c3 = st.columns([1.2, 1, 1])
-        n_sim = c1.selectbox("Simulaciones", [10000, 20000, 100000], index=1)
-        if c2.button("Nueva simulación", use_container_width=True):
-            st.session_state.seed = int(np.random.randint(0, 10**9))
-        if c3.button("Quitar escenarios", use_container_width=True):
-            st.session_state.reset_id += 1  # reinicia la tabla de juegos
 
-        st.markdown("**Juegos pendientes y escenarios.** Por defecto el modelo elegido decide cada juego. "
-                    "Cambia el resultado de un juego para fijarlo y ver cómo cambia la predicción.")
+        resumen = st.container()  # se llena después de leer los escenarios
+
+        seccion("Juegos pendientes y escenarios", "cambia el resultado de un juego para fijarlo")
         juegos = pd.DataFrame({
             "Fecha": [fecha_corta(f) for _, _, f in est["pendientes"]],
             "Local": [h for h, _, _ in est["pendientes"]],
@@ -472,12 +625,24 @@ def tablero():
         base_mismo_n = simular(est, tuple([0] * len(ov)), n_sim, SEED_BASE, modelo)
         fav = int(np.argmax(cur["campeon"]))
         top3 = np.argsort(-cur["campeon"])[:3]
-        texto = (f"**Favorito: {nombres[fav]}** con {cur['campeon'][fav]:.1%} de probabilidad de ser campeón. "
-                 "Top 3: " + ", ".join(f"{nombres[i]} ({cur['campeon'][i]:.1%})" for i in top3) + ".")
-        if fijados:
-            texto += f"  \n*Escenario con {fijados} resultado(s) fijado(s).*"
-        st.markdown(texto)
 
+        with resumen:
+            items = "".join(
+                f'<div class="item" style="{fondo_equipos(nombres[i], fuerza=0.55)}"><div class="pos">{k}.º</div><div class="eqn">{sigla(nombres[i])}{corto(nombres[i])}</div>'
+                f'<div class="pct">{cur["campeon"][i]:.1%} campeón · {cur["playoffs"][i]:.0%} playoffs</div></div>'
+                for k, i in enumerate(top3, start=1))
+            st.markdown(
+                f'<div class="resumen"><div class="fav-card" style="{fondo_equipos(nombres[fav], fuerza=0.7)}"><div class="kpi-label">Favorito al título · '
+                f'{html.escape(nombre_modelo)}</div><div class="eqn" style="display:flex;align-items:center;font-weight:700;'
+                f'font-size:1.05rem">{sigla(nombres[fav])}{html.escape(nombres[fav])}</div>'
+                f'<div class="fav-pct">{cur["campeon"][fav]:.1%}</div></div>'
+                f'<div class="top3">{items}</div></div>', unsafe_allow_html=True)
+            if fijados:
+                st.markdown(f'<div class="aviso-esc"><b>Escenario activo:</b> {fijados} resultado(s) fijado(s). '
+                            'La columna <i>Cambio</i> muestra su efecto frente al modelo sin escenarios.</div>',
+                            unsafe_allow_html=True)
+
+        seccion("Probabilidades por equipo", f"{n_sim:,} simulaciones")
         tabla_pred = pd.DataFrame({
             "Equipo": nombres,
             "Playoffs": cur["playoffs"] * 100,
@@ -523,18 +688,21 @@ def tablero():
 
     with tab_hist:
         camp = campeones_historicos()
-        izq, der = st.columns(2)
-        izq.subheader("Campeones por temporada")
-        izq.dataframe(camp.rename(columns={"temporada": "Temporada", "equipo": "Campeón"}),
-                      hide_index=True, height=520)
+        izq, der = st.columns(2, gap="large")
+        with izq:
+            seccion("Campeones por temporada")
+            st.dataframe(camp.rename(columns={"temporada": "Temporada", "equipo": "Campeón"}),
+                         hide_index=True, height=520, width="stretch")
         titulos = camp.equipo.value_counts().rename_axis("Equipo").reset_index(name="Títulos")
-        der.markdown('### Títulos por equipo <span class="nw">(2006-07 a 2025-26)</span>', unsafe_allow_html=True)
-        der.dataframe(titulos, hide_index=True,
-                      column_config={"Títulos": st.column_config.ProgressColumn(
-                          "Títulos", format="%d", min_value=0, max_value=int(titulos["Títulos"].max()))})
+        with der:
+            seccion("Títulos por equipo", "2006-07 a 2025-26")
+            st.dataframe(titulos, hide_index=True, width="stretch",
+                         column_config={"Títulos": st.column_config.ProgressColumn(
+                             "Títulos", format="%d", min_value=0, max_value=int(titulos["Títulos"].max()))})
 
     with tab_cmp:
-        st.markdown("**¿Mejora el Elo algún otro modelo?** No. La app sigue usando el Elo para todas las probabilidades. "
+        seccion("¿Mejora el Elo algún otro modelo?")
+        st.markdown("No. La app sigue usando el Elo para todas las probabilidades. "
                     "Cada modelo se evalúa con la temporada siguiente, entrenado solo con temporadas anteriores.")
         st.dataframe(tabla_comparacion(), hide_index=True, column_config={
             "Log-loss": st.column_config.NumberColumn(format="%.5f"),
@@ -553,6 +721,9 @@ def tablero():
         st.page_link(pagina_metodologia, label="Cómo funciona cada modelo", icon="📘")
 
     st.divider()
+    st.markdown('<div class="pie">Proyecto personal de portafolio · sin fines de lucro · sin afiliación oficial con la '
+                'Liga Mexicana del Pacífico ni sus clubes. Equipos representados con siglas propias, sin logotipos.</div>',
+                unsafe_allow_html=True)
     st.page_link(pagina_aviso, label="Aviso de privacidad y nota del proyecto", icon="🔒")
 
 
@@ -740,7 +911,7 @@ def metodologia():
 .flujo .flecha {align-self:center; color:#4FC3F7; font-size:1.2rem;}
 @media (max-width: 1100px) {.flujo .flecha {display:none;}}
 </style>""", unsafe_allow_html=True)
-    st.markdown('<h1 class="titulo-app">Metodología</h1>', unsafe_allow_html=True)
+    st.markdown('<h1 class="titulo-app" style="margin-bottom:.7rem !important">Metodología</h1>', unsafe_allow_html=True)
     st.markdown(
         "Esta app responde una pregunta: **¿qué probabilidad tiene cada equipo de clasificar, llegar a la final y ser "
         "campeón?** Para eso combina dos piezas: un **modelo** que estima la probabilidad de cada juego y una "

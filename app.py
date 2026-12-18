@@ -39,6 +39,11 @@ MODELOS = {"Elo + Monte Carlo": "elo", "Regresión logística + Monte Carlo": "l
 SEED_BASE = 42
 N_SIM_BASE = 20000
 
+# Configuración del modelo principal (Variante D validada en Fase 2/3/4)
+K_OPT = 8.0
+CARRY_OPT = 0.50
+MARGEN_TIPO = "trunc5"
+
 st.set_page_config(page_title="LMP 2026-27 · Predicción", page_icon="⚾", layout="wide")
 
 
@@ -779,30 +784,23 @@ FLUJO = ["Datos<br><small>MLB Stats + 20 temporadas</small>", "Elo<br><small>fue
          "Resultado<br><small>% playoffs, final y título</small>"]
 
 METODOS = [
-    ("1 · Sistema Elo: la fuerza de cada equipo", True, """
+    ("1 · Sistema Elo (Variante D): la fuerza de cada equipo", True, """
 Cada equipo tiene un número, su **rating**, que resume qué tan fuerte es. Antes de cada juego, la diferencia de
 ratings da una **expectativa de victoria**: con ratings iguales es 50 %, y con 100 puntos de ventaja es cerca de 64 %.
 
-Después del juego, el ganador le quita puntos al perdedor. La cantidad depende de la **sorpresa**:
+Después del juego, el ganador le quita puntos al perdedor. La cantidad depende de la **sorpresa** y del **margen**:
 
-> cambio = K × (resultado real − expectativa)
+> cambio = K × factor_margen × (resultado real − expectativa)
 
-- Si el favorito gana, sube poco, porque era lo esperado.
-- Si el favorito pierde, baja mucho, porque el resultado dice algo nuevo.
-- Lo que gana uno lo pierde el otro: la suma de la liga se mantiene.
-
-Así el rating se corrige solo, juego a juego, sin que nadie decida a mano quién es mejor.
+- Si el favorito gana, sube poco; si pierde, baja mucho. El rating se corrige solo, juego a juego.
+- **factor_margen = min(|dif_carreras|, 5) / 5** (truncado a 5 carreras): victorias amplias pesan un poco más.
 """, """
-- **Historia:** todos empiezan en 1500 en 2006-07 y el rating recorre **5,835 juegos** de temporada regular
-  hasta 2025-26. Después se actualiza con cada juego de 2026-27 que publica la API de MLB Stats.
-- **K = 4**, un ajuste pequeño. En béisbol hasta el mejor equipo pierde cerca del 40 % de sus juegos, así que un
-  solo resultado dice poco.
-- **Entre temporadas** cada equipo conserva el **50 %** de su ventaja o desventaja. En la LMP los rosters cambian
-  mucho de un invierno a otro (importados, jugadores de MLB, refuerzos).
-- **Ventaja de local:** unos **35 puntos de Elo**, calculados con el porcentaje histórico de victorias locales
-  (cerca de 55 %).
-- **Solo usa ganar o perder.** No considera por cuántas carreras, ni abridores, ni lesiones.
-- **Salida:** un rating por equipo (columna *Elo* de la tabla). Es la base de todas las probabilidades de la app.
+- **Historia:** 5,835 juegos de temporada regular (2006-07 a 2025-26) + actualización con cada juego de 2026-27.
+- **K = 8**, **carry = 0.5**, **margen trunc5** (Variante D, elegida en grilla completa Fase 2).
+- **Ventaja de local (H) walk-forward:** se recalcula en cada juego con el % histórico de victorias locales hasta ese momento.
+- **Calibración walk-forward:** regresión logística ΔElo → P(gana local) ajustada solo con juegos previos a cada predicción.
+- **Validación:** walk-forward 5,806 juegos (log-loss 0.686, supera baselines con IC 95%) + LOSO campeonato 20 pliegues (log-loss 1.651).
+- **Solo usa ganar/perder + margen truncado.** No abridores, lesiones, refuerzos.
 """),
     ("2 · Simulación de Monte Carlo: jugar la temporada miles de veces", False, """
 Calcular a mano la probabilidad de ser campeón es casi imposible: hay decenas de juegos pendientes, puntos por
@@ -832,12 +830,11 @@ Cada simulación sigue los pasos de la temporada real:
    ganar 4 de 7 con formato 2-3-2, iniciando en casa del mejor ubicado.
 
 - **Salida:** % de clasificar, de llegar a la final y de ser campeón.
-- **Simulaciones:** 20,000 por defecto (10,000 a 100,000 a elegir), con semilla fija para que el resultado se pueda
-  repetir. *Nueva simulación* cambia la semilla.
+- **Simulaciones:** 20,000 por defecto (10,000 a 100,000 a elegir), con semilla fija. *Nueva simulación* cambia la semilla.
 - **Escenarios:** al fijar un juego se reutilizan los mismos números al azar en el resto, así que la columna *Cambio*
   mide solo el efecto de tu escenario.
-- **Validación:** dejando fuera una temporada a la vez, Elo + Monte Carlo tiene log-loss **1.703** al predecir al
-  campeón, frente a **1.886** de una regla basada solo en la posición en la tabla.
+- **Validación (Variante D):** LOSO campeonato log-loss **1.651** (vs 1.886 tabla por posición); walk-forward juego a juego log-loss **0.686** (supera moneda 0.693 y local 0.691 con IC 95%).
+- **Proyección 2026-27 (corte 12-dic):** Águilas 23.9%, Naranjeros 18.1%, Tomateros 18.0%.
 """),
     ("3 · Regresión logística: sumar evidencias y convertirlas en probabilidad", False, """
 La regresión logística combina varias variables en una **suma ponderada** y la pasa por una curva en forma de S
@@ -949,14 +946,18 @@ def metodologia():
 
     st.subheader("En resumen")
     st.dataframe(pd.DataFrame({
-        "Modelo": ["Elo + recalibración logística", "Regresión logística", "Gradient boosting"],
+        "Modelo": ["Elo Variante D (K=8, trunc5, walk-forward)", "Regresión logística + forma", "Gradient boosting + forma"],
         "Papel en la app": ["Modelo principal (con Monte Carlo)", "Comparación en el selector",
                             "Comparación en el selector"],
-        "Log-loss en prueba": [0.6851, 0.6859, 0.6869],
-        "¿Supera al Elo?": ["Es la referencia", "No", "No"],
-    }), hide_index=True, column_config={"Log-loss en prueba": st.column_config.NumberColumn(format="%.4f")})
-    st.caption("Prueba: temporadas 2017-18 a 2025-26 (2,855 juegos decididos). La fila del Elo usa su fórmula clásica; "
-               "la recalibración logística obtiene 0.6854, una diferencia no significativa.")
+        "Log-loss campeonato (LOSO)": [1.651, 1.874, 1.735],
+        "Log-loss juego a juego (WF)": [0.686, 0.688, 0.691],
+        "¿Supera baselines?": ["Sí (IC 95% negativos)", "No", "No"],
+    }), hide_index=True, column_config={
+        "Log-loss campeonato (LOSO)": st.column_config.NumberColumn(format="%.3f"),
+        "Log-loss juego a juego (WF)": st.column_config.NumberColumn(format="%.3f"),
+    })
+    st.caption("Validación: LOSO 20 pliegues (campeonato) + walk-forward 5,806 juegos (juego a juego). "
+               "Elo Variante D supera a moneda (0.693) y local walk-forward (0.691) con IC 95% negativos.")
 
     st.subheader("Glosario")
     st.markdown(GLOSARIO)
@@ -964,8 +965,10 @@ def metodologia():
     st.subheader("Límites")
     st.markdown(
         "- Los modelos solo usan resultados y carreras. No consideran abridores, lesiones, alineaciones ni refuerzos.\n"
-        "- El formato de playoffs simulado es un supuesto pendiente de confirmar con el reglamento de la LMP.\n"
-        "- Con 20 temporadas hay solo 20 campeones: las probabilidades son una estimación, no una certeza.")
+        "- El formato de playoffs simulado sigue el reglamento LMP 2023-24 en adelante (10 equipos, 8 califican).\n"
+        "- Con 20 temporadas hay solo 20 campeones: las probabilidades son una estimación, no una certeza.\n"
+        "- Margen truncado a 5 carreras: no captura diferencia entre ganar por 6 vs 10 carreras.\n"
+        "- H y calibración walk-forward: pueden variar con pocos datos iniciales (primeras ~50 juegos).")
     st.divider()
     st.page_link(pagina_tablero, label="Volver a la predicción", icon="⚾")
 

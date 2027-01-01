@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import predecir_2026_27 as m  # noqa: E402  (lógica Elo y reglas de la temporada)
 import modelos_alternativos as alt  # noqa: E402  (regresión logística y gradient boosting)
 import reglas_lmp  # noqa: E402  (desempates oficiales de la LMP)
+import playoffs_lmp as po  # noqa: E402  (series de postemporada)
 
 RAW = ROOT / "data" / "raw_mlb_api"
 STANDINGS_CSV = ROOT / "data" / "standings_lmp.csv"
@@ -31,6 +32,7 @@ FUENTES = {
     "2026_firstHalf.json": f"{BASE_URL}/standings?leagueId=132&season=2026&standingsTypes=firstHalf",
     "2026_secondHalf.json": f"{BASE_URL}/standings?leagueId=132&season=2026&standingsTypes=secondHalf",
     "2026_schedule_R.json": f"{BASE_URL}/schedule?sportId=17&leagueId=132&startDate=2026-10-01&endDate=2027-01-05&gameType=R",
+    "2026_schedule_post.json": f"{BASE_URL}/schedule?sportId=17&leagueId=132&season=2026&gameType=D,L,W",
 }
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 OPCIONES = {"Modelo": 0, "Gana local": 1, "Gana visitante": 2}
@@ -57,16 +59,42 @@ def cargar_temporada():
             with urllib.request.urlopen(req, timeout=25) as r:
                 datos[nombre] = json.loads(r.read().decode("utf-8"))
         except Exception:
-            datos[nombre] = json.loads((RAW / nombre).read_text(encoding="utf-8"))
+            copia = RAW / nombre
+            datos[nombre] = json.loads(copia.read_text(encoding="utf-8")) if copia.exists() else {"dates": []}
             origen = "copia local (la API no respondió)"
     datos["_origen"] = origen
     return datos
 
 
+@st.cache_resource(show_spinner="Entrenando el Elo con 20 temporadas (solo la primera vez)...")
+def elo_historico():
+    """Elo de las 20 temporadas. No depende de los datos en vivo: se lee de data/elo_historico.json si ese
+    archivo corresponde a los mismos juegos y parámetros; si no, se calcula (tarda ~1.5 min) y se guarda."""
+    import hashlib
+    contenido = m.JUEGOS_CSV.read_bytes().replace(b"\r\n", b"\n")  # igual en Windows y en la nube
+    firma = hashlib.sha256(contenido).hexdigest()[:16] + f"|K={m.K_OPT}|carry={m.CARRY_OPT}|{m.MARGEN_TIPO}"
+    archivo = ROOT / "data" / "elo_historico.json"
+    try:
+        g = json.loads(archivo.read_text(encoding="utf-8"))
+        if g.get("firma") == firma:
+            return g["ratings"], g["ultima_temp"], g["n_temp"], g["H"], g["coef"], g["intercept"]
+    except (OSError, ValueError, KeyError):
+        pass  # sin archivo o dañado: se recalcula
+    ratings, ultima, n_temp, H, coef, intercept = m.train_historical_elo()
+    try:
+        archivo.write_text(json.dumps({"firma": firma, "ratings": ratings, "ultima_temp": ultima, "n_temp": int(n_temp),
+                                       "H": float(H), "coef": float(coef), "intercept": float(intercept)},
+                                      ensure_ascii=False, default=float), encoding="utf-8")
+    except OSError:
+        pass  # en Streamlit Cloud el disco puede ser de solo lectura: queda en el caché del servidor
+    return ratings, ultima, n_temp, H, coef, intercept
+
+
 @st.cache_data(show_spinner=False)
 def construir_estado(datos):
     """Estado de la temporada: Elo actualizado con los juegos jugados y juegos pendientes."""
-    ratings, last_idx, cur_s_idx, H, coef, intercept = m.train_historical_elo()
+    ratings, last_idx, cur_s_idx, H, coef, intercept = elo_historico()
+    ratings, last_idx = dict(ratings), dict(last_idx)  # copias: el caché no se debe modificar
     std = datos["2026_standings.json"]
     h1 = datos["2026_firstHalf.json"]
     h2 = datos["2026_secondHalf.json"]
@@ -121,6 +149,17 @@ def construir_estado(datos):
     equipos = [dict(nombre=eq, ganados=gen[eq]["g"], perdidos=gen[eq]["p"], rs=gen[eq]["rs"], ra=gen[eq]["ra"],
                     pts1=pts1[eq], w2=w2[eq], l2=l2[eq], elo=float(ratings[eq])) for eq in teams]
     # enfrentamientos directos para el desempate oficial: toda la temporada y solo la 2.ª vuelta
+    # postemporada: marcador de cada serie y cruces reales del Primer Play-off cuando la API los publica
+    post = datos.get("2026_schedule_post.json", {"dates": []})
+    series = po.series_postemporada(post, m.norm_team)
+    cruces = {"D": {}, "L": {}, "W": {}}  # Primer Play-off, Semifinal y Final publicados por la API
+    for dia in post.get("dates", []):
+        for g in dia.get("games", []):
+            ht, at = (m.norm_team(g["teams"][k]["team"]["name"]) for k in ("home", "away"))
+            if g.get("gameType") in cruces and g.get("seriesGameNumber") == 1 and ht in teams and at in teams:
+                cruces[g["gameType"]][ht] = at  # el local del juego 1 es el mejor sembrado
+    completos = {"D": 4, "L": 2, "W": 1}
+    cruces = {r: [[h, a] for h, a in c.items()] if len(c) == completos[r] else [] for r, c in cruces.items()}
     h2h_temp, h2h_2v = reglas_lmp.h2h_jugados([(j["local"], j["visitante"], j["y"]) for j in jugados],
                                               {t: i for i, t in enumerate(teams)},
                                               {t: w2[t] + l2[t] for t in teams})
@@ -130,6 +169,10 @@ def construir_estado(datos):
         "coef": float(coef), "intercept": float(intercept), "escala": list(m.ESCALA_PUNTOS_10),
         "H": float(H), "equipos": equipos, "pendientes": pendientes, "jugados": jugados,
         "h2h_temp": h2h_temp, "h2h_2v": h2h_2v,
+        "temporada_terminada": not pendientes,
+        "series": [[a, b, wa, wb] for (a, b), (wa, wb) in series.items()],
+        "cruces_reales": cruces["D"],
+        "cruces_ronda": cruces,
     }
 
 
@@ -170,6 +213,8 @@ def probabilidades(est, modelo):
     pares = [(nombres[i], nombres[j], None) for i in range(len(nombres)) for j in range(len(nombres))]
     cero = np.zeros(len(pares))
     pm = alt.probabilidades(clf, p_elo_par.reshape(-1), forma, pares, cero, cero).reshape(len(nombres), -1)
+    if not est["pendientes"]:  # temporada regular terminada
+        return pm, np.zeros(0)
     dh, da = alt.descanso_pendientes(est["jugados"], est["pendientes"])
     p_juegos = alt.probabilidades(clf, p_elo_par[gh, ga], forma, est["pendientes"], dh, da)
     return pm, p_juegos
@@ -181,6 +226,8 @@ def simular(est, ov, n_sim, seed, modelo="elo"):
     """Monte Carlo de la temporada regular y playoffs (misma lógica que predecir_2026_27.py).
 
     ov: resultado fijado por juego pendiente (0 = modelo, 1 = gana local, 2 = gana visitante).
+    En postemporada usa los cruces reales del Primer Play-off cuando la API los publica, y cada serie
+    arranca del marcador que lleva.
     """
     eq = est["equipos"]
     n = len(eq)
@@ -222,6 +269,13 @@ def simular(est, ov, n_sim, seed, modelo="elo"):
 
     # Standing General de puntos: siembra del Primer Play-off (1-8, 4-5, 2-7, 3-6)
     seeds = reglas_lmp.ordenar(pts1[None, :] + pts2, h_temp, ra, sorteo=rng.random((n_sim, n)))
+    cruces = [(idx[h], idx[a]) for h, a in est.get("cruces_reales", [])]
+    if cruces:  # cruces oficiales publicados: mandan sobre la siembra calculada
+        cols = [np.full(n_sim, t) for hi, lo in cruces for t in (hi, lo)]
+        seeds = np.column_stack(cols + [np.zeros(n_sim, dtype=int)] * (n - 8))
+        orden_cf = [(0, 1), (2, 3), (4, 5), (6, 7)]
+    else:
+        orden_cf = [(0, 7), (3, 4), (1, 6), (2, 5)]  # 1-8, 4-5, 2-7, 3-6
     playoffs = np.zeros(n)
     for col in range(8):
         vals, cnts = np.unique(seeds[:, col], return_counts=True)
@@ -232,38 +286,44 @@ def simular(est, ov, n_sim, seed, modelo="elo"):
     gen_rank = np.empty((n_sim, n), dtype=int)
     gen_rank[rows, gen_order] = np.arange(n)[None, :]
 
+    series = {(a, b): (wa, wb) for a, b, wa, wb in est.get("series", [])}
+
     def jugar(pairs):
         uniq, inv = np.unique(pairs, axis=0, return_inverse=True)
         inv = inv.reshape(-1)
         out = np.empty(len(pairs), dtype=int)
         for k, (hi, lo) in enumerate(uniq):
             mask = inv == k
-            gano_hi = m.sim_series_vec(pm[hi, lo], 1 - pm[lo, hi], rng, int(mask.sum()))
+            w_hi, w_lo = po.marcador(series, nombres[hi], nombres[lo])  # serie en curso o 0-0
+            gano_hi = po.sim_serie(pm[hi, lo], 1 - pm[lo, hi], rng, int(mask.sum()), w_hi, w_lo)
             out[mask] = np.where(gano_hi, hi, lo)
         return out
 
-    qf = np.column_stack([
-        jugar(np.column_stack([seeds[:, 0], seeds[:, 7]])),
-        jugar(np.column_stack([seeds[:, 3], seeds[:, 4]])),
-        jugar(np.column_stack([seeds[:, 1], seeds[:, 6]])),
-        jugar(np.column_stack([seeds[:, 2], seeds[:, 5]])),
-    ])
-    sf_ranks = np.take_along_axis(gen_rank, qf, axis=1)
-    sf_seed = np.take_along_axis(qf, np.argsort(sf_ranks, axis=1), axis=1)
-    sf1 = jugar(np.column_stack([sf_seed[:, 0], sf_seed[:, 3]]))
-    sf2 = jugar(np.column_stack([sf_seed[:, 1], sf_seed[:, 2]]))
-    r1 = gen_rank[np.arange(n_sim), sf1]
-    r2 = gen_rank[np.arange(n_sim), sf2]
-    f_hi = np.where(r1 < r2, sf1, sf2)
-    f_lo = np.where(r1 < r2, sf2, sf1)
-    champ = jugar(np.column_stack([f_hi, f_lo]))
+    qf = np.column_stack([jugar(np.column_stack([seeds[:, a], seeds[:, b]])) for a, b in orden_cf])
+    ronda = est.get("cruces_ronda", {})
+    fijo = lambda h, a: np.column_stack([np.full(n_sim, idx[h]), np.full(n_sim, idx[a])])  # noqa: E731
+    if ronda.get("L"):  # semifinales oficiales publicadas
+        sf1, sf2 = (jugar(fijo(h, a)) for h, a in ronda["L"])
+    else:  # re-siembra por Standing General de G/P: 1-4 y 2-3
+        sf_ranks = np.take_along_axis(gen_rank, qf, axis=1)
+        sf_seed = np.take_along_axis(qf, np.argsort(sf_ranks, axis=1), axis=1)
+        sf1 = jugar(np.column_stack([sf_seed[:, 0], sf_seed[:, 3]]))
+        sf2 = jugar(np.column_stack([sf_seed[:, 1], sf_seed[:, 2]]))
+    if ronda.get("W"):  # final oficial publicada
+        champ = jugar(fijo(*ronda["W"][0]))
+    else:  # abre en casa el mejor en el Standing General de G/P
+        r1 = gen_rank[np.arange(n_sim), sf1]
+        r2 = gen_rank[np.arange(n_sim), sf2]
+        champ = jugar(np.column_stack([np.where(r1 < r2, sf1, sf2), np.where(r1 < r2, sf2, sf1)]))
 
+    semis = np.zeros(n)
+    np.add.at(semis, qf.ravel(), 1)
     final = np.zeros(n)
     np.add.at(final, sf1, 1)
     np.add.at(final, sf2, 1)
     campeon = np.zeros(n)
     np.add.at(campeon, champ, 1)
-    return {"playoffs": playoffs / n_sim, "final": final / n_sim, "campeon": campeon / n_sim}
+    return {"playoffs": playoffs / n_sim, "semis": semis / n_sim, "final": final / n_sim, "campeon": campeon / n_sim}
 
 
 def prob_local(est, modelo="elo"):
@@ -285,14 +345,17 @@ def tabla_posiciones(est):
     df["pend"] = df.nombre.map(pend).fillna(0).astype(int)
     df = df.iloc[reglas_lmp.ordenar(df.pts_tot.to_numpy(), est["h2h_temp"], ra)[0]].reset_index(drop=True)
     df.insert(0, "Pos", range(1, len(df) + 1))
-    return pd.DataFrame({
+    fin = est["temporada_terminada"]
+    out = pd.DataFrame({
         "Pos": df.Pos, "Equipo": df.nombre, "PJ": df.pj, "G": df.ganados, "P": df.perdidos,
         "PCT": df.pct, "Dif. carreras": df.rs - df.ra,
         "Carreras/j": df.rs / df.pj, "Recibidas/j": df.ra / df.pj,
         "Pts 1.ª": df.pts1, "2.ª vuelta": df.w2.astype(str) + "-" + df.l2.astype(str),
-        "Pts 2.ª (prov.)": df.pts2, "Pts total (prov.)": df.pts_tot,
+        ("Pts 2.ª" if fin else "Pts 2.ª (prov.)"): df.pts2,
+        ("Pts total" if fin else "Pts total (prov.)"): df.pts_tot,
         "Pend.": df.pend, "Elo": df.elo.round(0),
     })
+    return out.drop(columns="Pend.") if fin else out
 
 
 def fecha_corta(f):
@@ -504,6 +567,26 @@ def tarjeta_partido(local, visitante, fecha, p_local):
             + lado(visitante, pv, pv > pl) + lado(local, pl, pl >= pv) + barra + '</div>')
 
 
+def tarjeta_serie(hi, lo, pos_hi, pos_lo, w_hi, w_lo, p_hi, p_lo, confirmada=True):
+    """Tarjeta de una serie de playoffs: arriba el mejor sembrado, con la probabilidad de ganar la serie."""
+
+    def lado(eq, p, fav):
+        return (f'<div class="lado{" fav" if fav else ""}"><span class="eq">{sigla(eq)}{corto(eq)}</span>'
+                f'<strong>{p * 100:.1f}%</strong></div>')
+
+    if max(w_hi, w_lo) >= 4:
+        estado = f"terminada {w_hi}–{w_lo}"
+    elif w_hi + w_lo:
+        estado = f"serie {w_hi}–{w_lo}"
+    else:
+        estado = "por iniciar" if confirmada else "cruce por confirmar"
+    barra = (f'<div class="split"><span style="width:{p_hi * 100:.1f}%;background:{color_visible(COLORES.get(hi, "#8FA3BF"))}"></span>'
+             f'<span style="width:{p_lo * 100:.1f}%;background:{color_visible(COLORES.get(lo, "#8FA3BF"))}"></span></div>')
+    return (f'<div class="partido" style="{fondo_equipos(hi, lo, fuerza=0.72)}"><div class="partido-meta">'
+            f'<span>{pos_hi}.º vs {pos_lo}.º</span><span>{estado}</span></div>'
+            + lado(hi, p_hi, p_hi >= p_lo) + lado(lo, p_lo, p_lo > p_hi) + barra + '</div>')
+
+
 COMP = ROOT / "data" / "comparacion"
 
 
@@ -549,6 +632,13 @@ def tablero():
     base = simular(est, tuple([0] * len(est["pendientes"])), N_SIM_BASE, SEED_BASE)
     nombres = [e["nombre"] for e in est["equipos"]]
     favorito_base = nombres[int(np.argmax(base["campeon"]))]
+    fin = est["temporada_terminada"]
+    col_total = "Pts total" if fin else "Pts total (prov.)"
+    col_pts2 = "Pts 2.ª" if fin else "Pts 2.ª (prov.)"
+    datos_al = est["actualizado"]
+    if fin:  # los juegos de playoffs terminados también mueven la fecha de los datos
+        datos_al = max([datos_al] + [d["date"] for d in datos.get("2026_schedule_post.json", {}).get("dates", [])
+                                     if any(g["status"]["codedGameState"] in po.TERMINADO for g in d["games"])])
 
     # Encabezado
     en_vivo = "en vivo" in datos["_origen"]
@@ -556,11 +646,33 @@ def tablero():
         '<div class="hero"><h1 class="titulo-app">Liga Mexicana del Pacífico · Temporada <span class="nw">2026-27</span></h1>'
         '<div class="hero-meta">'
         f'<span><span class="vivo{"" if en_vivo else " off"}"></span>{html.escape(datos["_origen"])}</span>'
-        f'<span>Datos al <b class="num">{est["actualizado"]}</b></span>'
+        f'<span>Datos al <b class="num">{datos_al}</b></span>'
         '<span>Motor: <b>Elo + Monte Carlo</b></span></div></div>', unsafe_allow_html=True)
 
-    # Próximos partidos
-    if est["pendientes"]:
+    # Primer Play-off (temporada terminada) o próximos partidos
+    if fin:
+        pos = dict(zip(tabla.Equipo, tabla.Pos))
+        rondas = est.get("cruces_ronda", {})
+        if rondas.get("W"):
+            titulo, cruces, gana, confirmada = "Serie Final", rondas["W"], base["campeon"], True
+        elif rondas.get("L"):
+            titulo, cruces, gana, confirmada = "Semifinales", rondas["L"], base["final"], True
+        else:
+            confirmada = bool(est["cruces_reales"])
+            cruces = est["cruces_reales"] or [[tabla.Equipo.iloc[a], tabla.Equipo.iloc[b]]
+                                              for a, b in ((0, 7), (3, 4), (1, 6), (2, 5))]
+            titulo, gana = "Primer Play-off", base["semis"]
+        series = {(a, b): (wa, wb) for a, b, wa, wb in est["series"]}
+        p_gana = dict(zip(nombres, gana))
+        tarjetas = "".join(
+            tarjeta_serie(hi, lo, pos[hi], pos[lo], *po.marcador(series, hi, lo), p_gana[hi], p_gana[lo], confirmada)
+            for hi, lo in sorted(cruces, key=lambda c: pos[c[0]]))
+        nota = "probabilidad de ganar la serie · a ganar 4 de 7"
+        if not confirmada:
+            nota += " · cruces calculados con las reglas oficiales hasta que la liga los publique"
+        seccion(titulo, nota)
+        st.markdown(f'<div class="strip">{tarjetas}</div>', unsafe_allow_html=True)
+    elif est["pendientes"]:
         p_elo = prob_local(est)
         tarjetas = "".join(tarjeta_partido(h, a, f, p_elo[i]) for i, (h, a, f) in enumerate(est["pendientes"][:5]))
         seccion("Próximos juegos", "probabilidad de victoria según el Elo · arriba la visita, abajo el local")
@@ -570,27 +682,36 @@ def tablero():
     lider = tabla.Equipo.iloc[0]
     ataque = tabla.sort_values("Carreras/j", ascending=False).iloc[0]
     st.markdown('<div class="kpis">' + "".join([
-        tarjeta_kpi("Juegos disputados", est["n_jugados"], f'<span class="num">{est["n_pendientes"]}</span> pendientes en calendario'),
-        tarjeta_kpi("Líder provisional", None, f'{html.escape(lider)} · <span class="num">{int(tabla["Pts total (prov.)"].iloc[0])}</span> pts totales', lider),
+        (tarjeta_kpi("Temporada regular", "Terminada",
+                     f'<span class="num">{est["n_jugados"]}</span> juegos · playoffs desde el 2 ene 2027') if fin else
+         tarjeta_kpi("Juegos disputados", est["n_jugados"], f'<span class="num">{est["n_pendientes"]}</span> pendientes en calendario')),
+        tarjeta_kpi("Líder del Standing General" if fin else "Líder provisional", None,
+                    f'{html.escape(lider)} · <span class="num">{format(tabla[col_total].iloc[0], "g") if fin else int(tabla[col_total].iloc[0])}</span> pts totales', lider),
         tarjeta_kpi("Mejor ofensiva", None, f'{html.escape(ataque.Equipo)} · <span class="num">{ataque["Carreras/j"]:.2f}</span> carreras por juego', ataque.Equipo),
-        tarjeta_kpi("Favorito al título", None, f'{html.escape(favorito_base)} · <span class="num">{base["campeon"].max():.1%}</span> de probabilidad', favorito_base),
+        (tarjeta_kpi("Campeón 2026-27", None, f'{html.escape(favorito_base)} · ganó la Serie Final', favorito_base)
+         if base["campeon"].max() >= 0.9999 else
+         tarjeta_kpi("Favorito al título", None, f'{html.escape(favorito_base)} · <span class="num">{base["campeon"].max():.1%}</span> de probabilidad', favorito_base)),
     ]) + '</div>', unsafe_allow_html=True)
 
     tab_tabla, tab_pred, tab_hist, tab_cmp = st.tabs(["Tabla", "Predicción de campeón", "Histórico", "Comparación de modelos"])
 
     with tab_tabla:
-        st.markdown('<div class="leyenda"><span><i style="background:rgba(79,195,247,.35)"></i>Zona de playoffs (1.º a 8.º)</span>'
-                    '<span><i style="background:#2A3A55"></i>Fuera de playoffs hoy</span>'
-                    '<span>Orden: puntos totales provisionales · clic en un encabezado para reordenar</span></div>',
+        zona = "Clasificados a playoffs (1.º a 8.º)" if fin else "Zona de playoffs (1.º a 8.º)"
+        fuera = "Eliminados (9.º y 10.º)" if fin else "Fuera de playoffs hoy"
+        orden_txt = "Standing General final" if fin else "puntos totales provisionales"
+        st.markdown(f'<div class="leyenda"><span><i style="background:rgba(79,195,247,.35)"></i>{zona}</span>'
+                    f'<span><i style="background:#2A3A55"></i>{fuera}</span>'
+                    f'<span>Orden: {orden_txt} · clic en un encabezado para reordenar</span></div>',
                     unsafe_allow_html=True)
         vista = tabla.copy()
         vista.insert(1, "●", "●")
         estilo = vista.style.apply(css_tabla, axis=None).format({
             "PCT": "{:.3f}", "Carreras/j": "{:.2f}", "Recibidas/j": "{:.2f}",
-            "Pts 2.ª (prov.)": "{:g}", "Pts 1.ª": "{:g}", "Pts total (prov.)": "{:g}",
+            col_pts2: "{:g}", "Pts 1.ª": "{:g}", col_total: "{:g}",
             "Dif. carreras": "{:+d}", "Elo": "{:.0f}"})
         st.dataframe(estilo, hide_index=True, height=(len(vista) + 1) * 35 + 3)
-        st.caption("Puntos totales = puntos oficiales de la 1.ª vuelta + puntos de la 2.ª vuelta según la posición actual.")
+        st.caption("Standing General final: puntos oficiales de la 1.ª vuelta + puntos de la 2.ª vuelta." if fin else
+                   "Puntos totales = puntos oficiales de la 1.ª vuelta + puntos de la 2.ª vuelta según la posición actual.")
 
     with tab_pred:
         if "seed" not in st.session_state:
@@ -604,50 +725,59 @@ def tablero():
                 help="El Elo es el modelo principal. Los otros dos se incluyen para comparar: en pruebas fuera de "
                      "muestra no lo superan (ver la pestaña Comparación de modelos).")
             modelo = MODELOS[nombre_modelo]
-            c1, c2, c3 = st.columns([1.2, 1, 1], vertical_alignment="bottom")
+            c1, c2, *c3 = st.columns([1.2, 1] if fin else [1.2, 1, 1], vertical_alignment="bottom")
             n_sim = c1.selectbox("Simulaciones", [10000, 20000, 100000], index=1)
             if c2.button("Nueva simulación", width="stretch", type="primary"):
                 st.session_state.seed = int(np.random.randint(0, 10**9))
-            if c3.button("Quitar escenarios", width="stretch"):
+            if not fin and c3[0].button("Quitar escenarios", width="stretch"):
                 st.session_state.reset_id += 1  # reinicia la tabla de juegos
         if modelo != "elo":
             st.info("Modelo de comparación: no supera al Elo en pruebas fuera de muestra. Usa el Elo más la forma "
-                    "reciente (carreras y victorias de los últimos 10 y 20 juegos) y los días de descanso. La forma se "
-                    "congela al día de hoy para todos los juegos simulados; el descanso sale del calendario.")
+                    "reciente (carreras y victorias de los últimos 10 y 20 juegos) y los días de descanso. " +
+                    ("La forma se congela al cierre de la temporada regular; en playoffs el descanso se asume igual "
+                     "para ambos equipos." if fin else
+                     "La forma se congela al día de hoy para todos los juegos simulados; el descanso sale del calendario."))
 
         resumen = st.container()  # se llena después de leer los escenarios
 
-        seccion("Juegos pendientes y escenarios", "cambia el resultado de un juego para fijarlo")
-        juegos = pd.DataFrame({
-            "Fecha": [fecha_corta(f) for _, _, f in est["pendientes"]],
-            "Local": [h for h, _, _ in est["pendientes"]],
-            "Visitante": [a for _, a, _ in est["pendientes"]],
-            "P(local)": prob_local(est, modelo) * 100,
-            "Resultado": "Modelo",
-        })
-        editada = st.data_editor(
-            juegos,
-            key=f"juegos_{st.session_state.reset_id}",
-            hide_index=True,
-            disabled=["Fecha", "Local", "Visitante", "P(local)"],
-            column_config={
-                "P(local)": st.column_config.NumberColumn("P(local)", format="%.1f%%"),
-                "Resultado": st.column_config.SelectboxColumn("Resultado", options=list(OPCIONES), required=True),
-            },
-            height=340,
-        )
-        ov = tuple(int(OPCIONES[r]) for r in editada["Resultado"])
-        fijados = sum(1 for v in ov if v)
+        if fin:
+            st.info("La temporada regular terminó: la simulación juega solo los playoffs, partiendo del marcador "
+                    "de cada serie.")
+            ov = tuple()
+            fijados = 0
+        else:
+            seccion("Juegos pendientes y escenarios", "cambia el resultado de un juego para fijarlo")
+            juegos = pd.DataFrame({
+                "Fecha": [fecha_corta(f) for _, _, f in est["pendientes"]],
+                "Local": [h for h, _, _ in est["pendientes"]],
+                "Visitante": [a for _, a, _ in est["pendientes"]],
+                "P(local)": prob_local(est, modelo) * 100,
+                "Resultado": "Modelo",
+            })
+            editada = st.data_editor(
+                juegos,
+                key=f"juegos_{st.session_state.reset_id}",
+                hide_index=True,
+                disabled=["Fecha", "Local", "Visitante", "P(local)"],
+                column_config={
+                    "P(local)": st.column_config.NumberColumn("P(local)", format="%.1f%%"),
+                    "Resultado": st.column_config.SelectboxColumn("Resultado", options=list(OPCIONES), required=True),
+                },
+                height=340,
+            )
+            ov = tuple(int(OPCIONES[r]) for r in editada["Resultado"])
+            fijados = sum(1 for v in ov if v)
 
         cur = simular(est, ov, n_sim, st.session_state.seed, modelo)
-        base_mismo_n = simular(est, tuple([0] * len(ov)), n_sim, SEED_BASE, modelo)
+        base_mismo_n = cur if fin else simular(est, tuple([0] * len(ov)), n_sim, SEED_BASE, modelo)
         fav = int(np.argmax(cur["campeon"]))
         top3 = np.argsort(-cur["campeon"])[:3]
 
         with resumen:
             items = "".join(
                 f'<div class="item" style="{fondo_equipos(nombres[i], fuerza=0.55)}"><div class="pos">{k}.º</div><div class="eqn">{sigla(nombres[i])}{corto(nombres[i])}</div>'
-                f'<div class="pct">{cur["campeon"][i]:.1%} campeón · {cur["playoffs"][i]:.0%} playoffs</div></div>'
+                f'<div class="pct">{cur["campeon"][i]:.1%} campeón · '
+                + (f'{cur["semis"][i]:.0%} semifinal' if fin else f'{cur["playoffs"][i]:.0%} playoffs') + '</div></div>'
                 for k, i in enumerate(top3, start=1))
             st.markdown(
                 f'<div class="resumen"><div class="fav-card" style="{fondo_equipos(nombres[fav], fuerza=0.7)}"><div class="kpi-label">Favorito al título · '
@@ -667,19 +797,26 @@ def tablero():
             "Final": cur["final"] * 100,
             "Campeón": cur["campeon"] * 100,
             "Cambio": (cur["campeon"] - base_mismo_n["campeon"]) * 100,
-        }).sort_values("Campeón", ascending=False).reset_index(drop=True)
+        })
+        if fin:  # sin escenarios no hay "Cambio"; los eliminados quedan al final
+            tabla_pred = tabla_pred.drop(columns="Cambio")
+            tabla_pred.insert(2, "Semifinal", cur["semis"] * 100)
+        orden_pred = ["Campeón", "Final", "Semifinal", "Playoffs"] if fin else "Campeón"
+        tabla_pred = tabla_pred.sort_values(orden_pred, ascending=False).reset_index(drop=True)
         st.dataframe(
             tabla_pred, hide_index=True,
             column_config={
                 "Playoffs": st.column_config.ProgressColumn("Playoffs (%)", format="%.1f%%", min_value=0, max_value=100),
+                "Semifinal": st.column_config.NumberColumn("Llega a semifinal (%)", format="%.1f%%"),
                 "Final": st.column_config.NumberColumn("Llega a la final (%)", format="%.1f%%"),
                 "Campeón": st.column_config.ProgressColumn("Campeón (%)", format="%.1f%%", min_value=0, max_value=100),
                 "Cambio": st.column_config.NumberColumn("Cambio vs. modelo (pp)", format="%+.2f pp"),
             },
         )
-        st.caption("Cambio = diferencia en puntos porcentuales frente al mismo modelo sin escenarios, con el mismo "
-                   "número de simulaciones y la misma semilla. Con \"Nueva simulación\" la semilla cambia y el cambio "
-                   "tiene ruido.")
+        if not fin:
+            st.caption("Cambio = diferencia en puntos porcentuales frente al mismo modelo sin escenarios, con el mismo "
+                       "número de simulaciones y la misma semilla. Con \"Nueva simulación\" la semilla cambia y el cambio "
+                       "tiene ruido.")
 
         with st.expander("Probabilidad de campeón según cada modelo"):
             sin_esc = tuple([0] * len(ov))
@@ -698,6 +835,7 @@ def tablero():
 - **Probabilidad de cada juego:** una regresión logística convierte la diferencia de Elo (con ventaja de local) en probabilidad de victoria.
 - **Validación de probabilidades:** probamos logística, gradient boosting y recalibración del Elo en pruebas fuera de muestra; ninguna mejora al Elo actual. Detalle en la página **Metodología**.
 - **Temporada regular:** se simulan los juegos pendientes. Los puntos de 2.ª vuelta se reparten por posición (10, 9, 8, 7, 6, 5.5, 5, 4.5, 4 y 3.5) y se suman a los de la 1.ª vuelta.
+- **Postemporada:** se usan los cruces oficiales cuando la API los publica y cada serie arranca del marcador que lleva.
 - **Desempates (reglas oficiales, en orden y sin regresar a criterios previos):** 1.º % G/P en los juegos entre los empatados; 2.º dominio entre los clubes empatados (con 3 o más, solo si uno domina a todos, nunca si el dominio es alterno); 3.º Run-Average general, (carreras anotadas × 100) / carreras recibidas; 4.º sorteo. En una vuelta cuentan los juegos de esa vuelta; en el Standing General, los de toda la temporada. El Run-Average usa las carreras reales a la fecha, porque los juegos simulados no tienen marcador.
 - **Playoffs:** clasifican los 8 primeros del Standing General de puntos (9.º y 10.º eliminados). Primer Play-off 1-8, 2-7, 3-6 y 4-5. En semifinales se cancelan los puntos y se re-siembra por el Standing General de ganados y perdidos (1-4 y 2-3); la final abre en casa del mejor en ese standing. Todas las series son a ganar 4 de 7, formato 2-3-2, iniciando en casa del mejor ubicado.
 - **Validación:** dejando fuera una temporada a la vez, el modelo tiene log-loss 1.703 frente a 1.886 de la tabla por posición.
@@ -828,6 +966,8 @@ Cada simulación sigue los pasos de la temporada real:
 5. **Playoffs:** Primer Play-off 1-8, 2-7, 3-6 y 4-5. En semifinales se cancelan los puntos y se re-siembra por el
    Standing General de ganados y perdidos (1-4 y 2-3); la final abre en casa del mejor en ese standing. Series a
    ganar 4 de 7 con formato 2-3-2, iniciando en casa del mejor ubicado.
+
+En postemporada se usan los cruces oficiales cuando la API los publica y cada serie arranca del marcador que lleva.
 
 - **Salida:** % de clasificar, de llegar a la final y de ser campeón.
 - **Simulaciones:** 20,000 por defecto (10,000 a 100,000 a elegir), con semilla fija. *Nueva simulación* cambia la semilla.

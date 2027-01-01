@@ -588,6 +588,53 @@ def tarjeta_serie(hi, lo, pos_hi, pos_lo, w_hi, w_lo, p_hi, p_lo, confirmada=Tru
             + lado(hi, p_hi, p_hi >= p_lo) + lado(lo, p_lo, p_lo > p_hi) + barra + '</div>')
 
 
+FASES = {"R": "Temporada regular", "D": "Primer Play-off", "L": "Semifinal", "W": "Final"}
+ESTADOS = {"D": "Pospuesto", "C": "Cancelado", "I": "En juego"}
+
+
+def calendario(datos, equipo):
+    """Todos los juegos de un equipo (temporada regular y playoffs), con condición de local o visitante."""
+    juegos = {}
+    for archivo in ("2026_schedule_R.json", "2026_schedule_post.json"):
+        for dia in datos.get(archivo, {}).get("dates", []):
+            for g in dia["games"]:
+                h, a = g["teams"]["home"], g["teams"]["away"]
+                ht, at = m.norm_team(h["team"]["name"]), m.norm_team(a["team"]["name"])
+                if equipo not in (ht, at):
+                    continue
+                cod = g["status"]["codedGameState"]
+                if g["gamePk"] in juegos and juegos[g["gamePk"]]["_fin"]:
+                    continue  # un juego pospuesto y reprogramado aparece dos veces: manda el que se jugó
+                local = ht == equipo
+                yo, el = (h, a) if local else (a, h)
+                fin = cod in po.TERMINADO
+                juegos[g["gamePk"]] = {
+                    "_fin": fin, "Fecha": dia["date"], "Fase": FASES.get(g.get("gameType"), "Otro"),
+                    "Condición": "Local" if local else "Visitante", "Rival": at if local else ht,
+                    "Marcador": f'{yo.get("score", 0)}-{el.get("score", 0)}' if fin else "",
+                    "Resultado": ("G" if yo.get("isWinner") else "P" if el.get("isWinner") else "E") if fin else "",
+                    "Estado": "Final" if fin else ESTADOS.get(cod, "Programado"),
+                }
+    cols = ["Fecha", "Fase", "Condición", "Rival", "Marcador", "Resultado", "Estado"]
+    return pd.DataFrame(list(juegos.values()), columns=cols).sort_values("Fecha", kind="stable").reset_index(drop=True)
+
+
+def serie_proyectada(datos, tipo, hi, lo, equipo):
+    """Fechas de la serie de un equipo cuando la liga aún no publica el cruce: formato 2-3-2, abre en casa el mejor sembrado."""
+    fechas = {}
+    for dia in datos.get("2026_schedule_post.json", {}).get("dates", []):
+        for g in dia["games"]:
+            if g.get("gameType") == tipo:
+                fechas.setdefault(g.get("seriesGameNumber"), dia["date"])
+    rival = lo if equipo == hi else hi
+    filas = [{"Fecha": fechas[n], "Fase": f'{FASES[tipo]} · juego {n}',
+              "Condición": "Local" if po.HOME_PATTERN[n - 1] == (equipo == hi) else "Visitante",
+              "Rival": f"{rival} (por confirmar)", "Marcador": "", "Resultado": "",
+              "Estado": "Programado" if n <= 4 else "Si hace falta"}
+             for n in range(1, 8) if n in fechas]
+    return pd.DataFrame(filas, columns=["Fecha", "Fase", "Condición", "Rival", "Marcador", "Resultado", "Estado"])
+
+
 COMP = ROOT / "data" / "comparacion"
 
 
@@ -694,7 +741,8 @@ def tablero():
          tarjeta_kpi("Favorito al título", None, f'{html.escape(favorito_base)} · <span class="num">{base["campeon"].max():.1%}</span> de probabilidad', favorito_base)),
     ]) + '</div>', unsafe_allow_html=True)
 
-    tab_tabla, tab_pred, tab_hist, tab_cmp = st.tabs(["Tabla", "Predicción de campeón", "Histórico", "Comparación de modelos"])
+    tab_tabla, tab_cal, tab_pred, tab_hist, tab_cmp = st.tabs(
+        ["Tabla", "Calendario", "Predicción de campeón", "Histórico", "Comparación de modelos"])
 
     with tab_tabla:
         zona = "Clasificados a playoffs (1.º a 8.º)" if fin else "Zona de playoffs (1.º a 8.º)"
@@ -713,6 +761,37 @@ def tablero():
         st.dataframe(estilo, hide_index=True, height=(len(vista) + 1) * 35 + 3)
         st.caption("Standing General final: puntos oficiales de la 1.ª vuelta + puntos de la 2.ª vuelta." if fin else
                    "Puntos totales = puntos oficiales de la 1.ª vuelta + puntos de la 2.ª vuelta según la posición actual.")
+
+    with tab_cal:
+        c1, c2 = st.columns([2, 1])
+        equipo = c1.selectbox("Equipo", list(tabla.Equipo), key="cal_equipo")
+        cond = c2.radio("Juegos", ["Todos", "Local", "Visitante"], horizontal=True, key="cal_cond")
+        cal = calendario(datos, equipo)
+        proyectada = None
+        if fin and not confirmada:  # cruce aún sin publicar: fechas oficiales + local/visitante con el cruce calculado
+            par = next((c for c in cruces if equipo in c), None)
+            if par:
+                proyectada = serie_proyectada(datos, "D", par[0], par[1], equipo)
+                cal = pd.concat([cal, proyectada], ignore_index=True)
+        jug = cal[cal.Estado == "Final"]
+
+        def record(df):
+            return f'{(df.Resultado == "G").sum()}-{(df.Resultado == "P").sum()}'
+
+        st.markdown('<div class="kpis">' + "".join([
+            tarjeta_kpi("Récord", record(jug), f'<span class="num">{len(jug)}</span> juegos jugados'),
+            tarjeta_kpi("De local", record(jug[jug["Condición"] == "Local"]), "ganados-perdidos en casa"),
+            tarjeta_kpi("De visitante", record(jug[jug["Condición"] == "Visitante"]), "ganados-perdidos fuera"),
+            tarjeta_kpi("Por jugar", int((cal.Estado == "Programado").sum()),
+                        "juegos programados" + (" · hasta 3 más si la serie los necesita" if proyectada is not None else "")),
+        ]) + '</div>', unsafe_allow_html=True)
+        vista_cal = cal if cond == "Todos" else cal[cal["Condición"] == cond]
+        st.dataframe(vista_cal, hide_index=True, width="stretch", height=min(len(vista_cal) + 1, 20) * 35 + 3)
+        if fin and equipo not in {e for c in cruces for e in c} and not (cal.Fase != "Temporada regular").any():
+            st.info(f"{equipo} quedó fuera de los playoffs.")
+        st.caption("Fuente: calendario oficial de la API de MLB Stats. Los juegos pospuestos o cancelados aparecen con su estado. "
+                   "Playoffs: fechas oficiales; mientras la liga no publique los cruces, el rival y la localía salen del cruce "
+                   "calculado con las reglas oficiales (formato 2-3-2: el mejor sembrado es local en los juegos 1, 2, 6 y 7).")
 
     with tab_pred:
         if "seed" not in st.session_state:

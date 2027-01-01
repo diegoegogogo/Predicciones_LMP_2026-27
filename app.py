@@ -139,7 +139,8 @@ def construir_estado(datos):
         sh = 1.0 if h.get("isWinner") else (0.0 if a.get("isWinner") else 0.5)
         jugados.append(dict(fecha=fecha, local=ht, visitante=at, y=sh,
                             cl=h.get("score", np.nan), cv=a.get("score", np.nan)))
-        delta = m.K_OPT * (sh - eh)
+        mf = m.margen_factor(h["score"] - a["score"], m.MARGEN_TIPO) if "score" in h and "score" in a else 1.0
+        delta = m.K_OPT * mf * (sh - eh)  # Variante D: margen truncado a 5, igual que el entrenamiento
         ratings[ht], ratings[at] = rh + delta, ra - delta
 
     pendientes = [
